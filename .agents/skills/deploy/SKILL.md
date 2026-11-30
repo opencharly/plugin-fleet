@@ -48,7 +48,7 @@ Kubernetes-specific choices (storage class, ingress class, cert issuer, secret b
 | Layer overlay | `charly deploy add <name> <ref> --add-candy <ref>` | Extra layer(s) applied on top; repeatable |
 | Configure deployment | `charly config <image>` | Generate .container file + save charly.yml |
 | Configure instance | `charly config <image> -i <instance>` | Generate instance-specific quadlet + deploy entry |
-| Configure volume backing | `charly config <image> --bind name` | Set volume as host bind mount |
+| Configure volume backing | `charly config <image> --bind name` | Place a declared volume: set its backing (`type`, `host`); the path and sharing come from the layer |
 | Provision data | `charly config <image> --seed` | Auto-provision data candies into bind mounts (default) |
 | Deploy status | `charly deploy status` | Audit charly.yml vs quadlet sync |
 | Show overrides | `charly deploy show [image]` | Display charly.yml contents |
@@ -249,6 +249,19 @@ Container names: `charly-versa`, `charly-versa-ecovoyage`,
 `charly update versa -i ecovoyage` ↔ `charly update versa/ecovoyage` (the
 `-i <inst>` flag and the `/` suffix are interchangeable for
 addressing instance deploys).
+
+**Volume scope in a multi-instance deploy.** A volume's container `path` and its `sharing` are
+fixed by the LAYER (`sharing: exclusive` default; `sharing: shared` is one box-wide store). The
+deploy entry only PLACES a volume the layer declares: its backing `type` (`volume` | `bind` |
+`encrypted`) and, for a bind, the `host` where the bytes live on this machine. It never restates
+the path or the sharing, and it cannot add a volume the layer did not declare.
+
+With `<base>/<instance>`, each instance gets its OWN `exclusive` volumes
+(`charly-<deploy>-<name>`), while a `shared` volume is ONE store per image box mounted by every
+instance of that box (`charly-shared-<image-box>-<name>`). A database data directory is always
+`exclusive`; a cache or model store is what `shared` is for. See `/charly-image:layer` for the
+layer side and `/charly-pod-verbs:volume` for `volume list` (which marks `(shared)` rows) and
+`volume reset --shared` (which refuses while a sibling deployment is configured).
 
 ### Pattern B — Arbitrary deploy name with image (and optional version pin)
 
