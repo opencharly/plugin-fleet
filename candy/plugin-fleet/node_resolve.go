@@ -34,11 +34,12 @@ import (
 
 // emitOpts mirrors charly/deploy_add_cmd.go's deployAddCmd.emitOpts() — the
 // CLI-flags-to-EmitOpts mapping — MINUS ParentExec/Path/ParentNode, which a
-// live DeployExecutor can never cross the wire to carry: the host fills
-// those in after reconstructing the ancestor executor chain host-side
-// (the resolve-target-add seam's reconstructParentExec). ParentNode itself is dead code today (grep-
-// confirmed: no reader anywhere in the tree) — never populated pre- or
-// post-relocation, so its omission here changes nothing.
+// live DeployExecutor or *DeployNode can never cross the wire to carry: the host
+// fills those in after reconstructing the ancestor executor chain host-side
+// (the resolve-target-add seam's reconstructParentExec) and, for ParentNode, from
+// the wire-safe ancestor copies (spec.EmitOptsFromResolveTargetAdd). Its omission
+// here is correct; the host-side completion is what makes it reach the nested
+// overlay prep.
 func (c *DeployAddCmd) emitOpts() deploykit.EmitOpts {
 	return deploykit.EmitOpts{
 		DryRun:               c.DryRun,
