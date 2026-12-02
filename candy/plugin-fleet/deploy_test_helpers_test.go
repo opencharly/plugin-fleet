@@ -120,6 +120,18 @@ func (nopSeamExecutorClient) HostBuild(_ context.Context, in *pb.HostBuildReques
 	}
 	return nil, fmt.Errorf("nopSeamExecutorClient: HostBuild(%q) not implemented", in.GetKind())
 }
+
+// The host store RPCs (spec#483's Get / Put / StateCommit). No fleet test exercises the store, so
+// they are not implemented, like every other leg of this base; a stub that needs one overrides it.
+func (nopSeamExecutorClient) Get(context.Context, *pb.StoreGetRequest, ...grpc.CallOption) (*pb.StoreGetReply, error) {
+	return nil, fmt.Errorf("nopSeamExecutorClient: Get not implemented")
+}
+func (nopSeamExecutorClient) Put(context.Context, *pb.StorePutRequest, ...grpc.CallOption) (*pb.StorePutReply, error) {
+	return nil, fmt.Errorf("nopSeamExecutorClient: Put not implemented")
+}
+func (nopSeamExecutorClient) StateCommit(context.Context, *pb.StateCommitRequest, ...grpc.CallOption) (*pb.Empty, error) {
+	return nil, fmt.Errorf("nopSeamExecutorClient: StateCommit not implemented")
+}
 func (nopSeamExecutorClient) DescribeProvider(context.Context, *pb.DescribeProviderRequest, ...grpc.CallOption) (*pb.DescribeProviderReply, error) {
 	return nil, fmt.Errorf("nopSeamExecutorClient: DescribeProvider not implemented")
 }
@@ -325,7 +337,7 @@ func fedoraCoderLikeImg() *buildkit.ResolvedBox {
 }
 
 // boxMapOf folds typed spec.BoxConfig test literals into the generic opaque image map
-// (spec.BoxMap) the *spec.Config a capability like deploykit.CollectSecurity/CollectBoxPorts/
+// (spec.BoxMap) the *spec.Config a capability like deploykit.CollectSecurity/CollectBoxEndpoints/
 // CollectBoxVolume consumes actually stores — the test-construction analog of the loader's
 // encodeBox. Relocated from charly/node_loader_test.go (a file outside this decoupling batch);
 // several moved files in this package need it, so it lives here once (R3) rather than

@@ -220,46 +220,6 @@ func TestLocalizePort_PreservesIPv4Prefix(t *testing.T) {
 	}
 }
 
-func TestApplyPortOverrides(t *testing.T) {
-	ports := []string{"5900:5900", "18789:18789", "9222:9222", "11434:11434"}
-	overrides := []string{"5901:5900", "11435:11434"}
-
-	result, err := kit.ApplyPortOverrides(ports, overrides)
-	if err != nil {
-		t.Fatalf("ApplyPortOverrides error: %v", err)
-	}
-
-	expected := []string{"5901:5900", "18789:18789", "9222:9222", "11435:11434"}
-	if len(result) != len(expected) {
-		t.Fatalf("got %d ports, want %d", len(result), len(expected))
-	}
-	for i, got := range result {
-		if got != expected[i] {
-			t.Errorf("port[%d] = %q, want %q", i, got, expected[i])
-		}
-	}
-}
-
-func TestApplyPortOverridesUDP(t *testing.T) {
-	ports := []string{"47990:47990", "47998:47998/udp", "47999:47999/udp", "48000:48000/udp"}
-	overrides := []string{"47991:47990", "48001:48000"}
-
-	result, err := kit.ApplyPortOverrides(ports, overrides)
-	if err != nil {
-		t.Fatalf("ApplyPortOverrides error: %v", err)
-	}
-
-	expected := []string{"47991:47990", "47998:47998/udp", "47999:47999/udp", "48001:48000/udp"}
-	if len(result) != len(expected) {
-		t.Fatalf("got %d ports, want %d", len(result), len(expected))
-	}
-	for i, got := range result {
-		if got != expected[i] {
-			t.Errorf("port[%d] = %q, want %q", i, got, expected[i])
-		}
-	}
-}
-
 func TestStripPortSuffix(t *testing.T) {
 	tests := []struct {
 		input     string
@@ -296,30 +256,6 @@ func TestCheckPortAvailabilityUDP(t *testing.T) {
 	}
 	if conflicts[0].HostPort != port {
 		t.Errorf("conflict port = %d, want %d", conflicts[0].HostPort, port)
-	}
-}
-
-func TestApplyPortOverridesNoMatch(t *testing.T) {
-	ports := []string{"8000:8000", "9000:9000"}
-	overrides := []string{"5901:5900"} // 5900 not in ports
-
-	result, err := kit.ApplyPortOverrides(ports, overrides)
-	if err != nil {
-		t.Fatalf("ApplyPortOverrides error: %v", err)
-	}
-
-	// No change — override doesn't match any container port
-	for i, got := range result {
-		if got != ports[i] {
-			t.Errorf("port[%d] = %q, want %q (unchanged)", i, got, ports[i])
-		}
-	}
-}
-
-func TestApplyPortOverridesInvalid(t *testing.T) {
-	_, err := kit.ApplyPortOverrides([]string{"8000:8000"}, []string{"notaport"})
-	if err == nil {
-		t.Error("expected error for invalid override format")
 	}
 }
 
@@ -360,7 +296,7 @@ func TestFormatPortConflicts(t *testing.T) {
 
 	output := kit.FormatPortConflicts(conflicts, "my-image")
 
-	if !containsAll(output, "Port 5900", "charly stop", "Port 11434", "podman stop", "--port") {
+	if !containsAll(output, "Port 5900", "charly stop", "Port 11434", "podman stop", "--publish") {
 		t.Errorf("FormatPortConflicts output missing expected content:\n%s", output)
 	}
 }

@@ -47,11 +47,15 @@ func runFromBoxPod(c *DeployFromBoxCmd) error {
 	if err != nil {
 		return err
 	}
+	publish, err := kit.ParsePublishFlags(c.Publish)
+	if err != nil {
+		return err
+	}
 	reqJSON, err := json.Marshal(spec.PodConfigSetupRequest{
 		Box:         name,
 		Instance:    c.Instance,
 		Env:         c.Env,
-		Port:        c.Port,
+		Publish:     publish,
 		ExplicitRef: c.Ref,
 		HostEnvJSON: cmdHostEnvJSON,
 	})
