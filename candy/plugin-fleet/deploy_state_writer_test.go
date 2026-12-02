@@ -178,7 +178,7 @@ func TestCharlyUpdatePreservesPerHostDeployFields(t *testing.T) {
 		"vm:cachyos-gpu": {
 			Target:      "vm",
 			From:        "cachyos-gpu",
-			VmState:     &spec.VmDeployState{InstanceID: "original-uuid", SSHPort: 2222},
+			VmState:     &spec.VmDeployState{InstanceID: "original-uuid"},
 			Preemptible: &spec.PreemptibleConfig{Holds: []string{"nvidia-gpu"}},
 			Env:         map[string]string{"EDITOR": "nvim"},
 			Tunnel:      &spec.TunnelYAML{},
@@ -195,7 +195,7 @@ func TestCharlyUpdatePreservesPerHostDeployFields(t *testing.T) {
 	if err := deploykit.RemoveVmDeployEntry("vm:cachyos-gpu", save, bedTestLoadDeployConfig, context.Background()); err != nil {
 		t.Fatalf("RemoveVmDeployEntry (destroy leg): %v", err)
 	}
-	if err := deploykit.SaveVmDeployState("vm:cachyos-gpu", "cachyos-gpu", &spec.VmDeployState{InstanceID: "rebuilt-uuid", SSHPort: 2222}, save, bedTestLoadDeployConfig, context.Background()); err != nil {
+	if err := deploykit.SaveVmDeployState("vm:cachyos-gpu", "cachyos-gpu", &spec.VmDeployState{InstanceID: "rebuilt-uuid"}, save, bedTestLoadDeployConfig, context.Background()); err != nil {
 		t.Fatalf("SaveVmDeployState (create leg): %v", err)
 	}
 
@@ -234,7 +234,7 @@ func TestVmDestroyRemovesPureAutoEntry(t *testing.T) {
 		"vm:check-cachyos-gpu-vm": {
 			Target:  "vm",
 			From:    "check-cachyos-gpu-vm",
-			VmState: &spec.VmDeployState{InstanceID: "bed-uuid", SSHPort: 12227},
+			VmState: &spec.VmDeployState{InstanceID: "bed-uuid"},
 		},
 	}}
 	if err := deploykit.SaveDeployConfig(dc, bedTestMarshalNode, bedTestLoadDeployConfig, context.Background()); err != nil {
@@ -419,7 +419,6 @@ vm:k3s-vm:
     vm:
         from: k3s-vm
         vm_state:
-            ssh_port: 38067
             ssh_user: arch
 vm:cachyos-gpu:
     vm:

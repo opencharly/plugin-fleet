@@ -209,7 +209,7 @@ func equalSlices(a, b []string) bool {
 
 // TestMergeDeployConfigsPreservesAllFields locks in the 2026-05 regression
 // fix: pre-fix MergeDeployConfigs hand-rolled per-field copies and silently
-// dropped 19+ DeployNode fields (ResolvedPort, Description, Secret,
+// dropped 19+ DeployNode fields (Description, Secret,
 // Sidecar, Shell, Deploy, ForwardGpgAgent, ForwardSSHAgent, Kind,
 // Replica, Restart, Schedule, Resources, Expose, Storage, Probes, Cpus,
 // Ram). Any future addition of a struct field would silently
@@ -220,7 +220,7 @@ func equalSlices(a, b []string) bool {
 // and asserts every one survives the merge.
 func TestMergeDeployConfigsPreservesAllFields(t *testing.T) {
 	tr := true
-	rp := []string{"32718:2718"}
+	rp := map[string]spec.PublicationRecord{"web": {Address: "127.0.0.1", Port: 32718, Mode: "derived"}}
 	desc := "testing"
 	sec := []vmshared.DeploySecretConfig{{Name: "test"}}
 	sd := map[string]json.RawMessage{"side": json.RawMessage(`{"image":"img"}`)}
@@ -231,7 +231,7 @@ func TestMergeDeployConfigsPreservesAllFields(t *testing.T) {
 	probes := &vmshared.DeployProbes{}
 
 	src := spec.DeployNode{
-		ResolvedPort:    rp,
+		Publication:     rp,
 		Description:     desc,
 		Secret:          sec,
 		ForwardGpgAgent: &tr,
@@ -257,7 +257,7 @@ func TestMergeDeployConfigsPreservesAllFields(t *testing.T) {
 		name string
 		fail bool
 	}{
-		{"ResolvedPort", !equalSlices(got.ResolvedPort, rp)},
+		{"Publication", got.Publication["web"] != rp["web"]},
 		{"Description", got.Description == ""},
 		{"Secret", len(got.Secret) != 1},
 		{"ForwardGpgAgent", got.ForwardGpgAgent == nil || !*got.ForwardGpgAgent},

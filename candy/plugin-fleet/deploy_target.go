@@ -384,8 +384,7 @@ func handleDeployApply(ctx context.Context, exec *sdk.Executor, req spec.DeployT
 	// independent of PrepareVenue's live venue, runs on a plain ShellExecutor{} like the pre-move
 	// code). "entity" (task #18 fix) ships the shared kind:vm entity name SEPARATELY from the
 	// now-per-deploy-domain-scoped "key" — candy/plugin-kube's k3s_post.go needs the entity name
-	// (a different identity space) to resolve the entity's DECLARED network.port_forwards
-	// template, and can no longer parse it back out of the domain-scoped key.
+	// (a different identity space) to resolve the entity's published endpoints, and can no longer parse it back out of the domain-scoped key.
 	var vmEntity string
 	if req.HasLifecycle {
 		akJSON, err := lifecycleInvoke(ctx, exec, req.Word, sdk.OpArtifactKey, req.Name, "", req.Node, nil, nil, req.HostEnvJSON)

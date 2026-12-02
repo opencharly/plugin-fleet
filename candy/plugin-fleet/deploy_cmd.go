@@ -132,7 +132,7 @@ type DeployFromBoxCmd struct {
 	Name      string   `arg:"" optional:"" help:"Deploy name (default: the image-ref basename without tag)"`
 	Instance  string   `short:"i" name:"instance" help:"Instance name"`
 	Env       []string `short:"e" name:"env" sep:"none" help:"Set container env var (KEY=VALUE)"`
-	Port      []string `short:"p" help:"Remap host port (newHost:containerPort)"`
+	Publish   []string `name:"publish" help:"Publish an endpoint: <endpoint>=<port|auto>[@<address>]; <endpoint>= derives a port (D-PUB-1)"`
 	Cluster   string   `name:"cluster" help:"Target a Kubernetes cluster profile instead of a local pod (emits Kustomize via the Kubernetes from-box path)"`
 	Namespace string   `name:"namespace" help:"Kubernetes namespace override (--cluster only)"`
 }
