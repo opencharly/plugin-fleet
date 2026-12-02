@@ -313,17 +313,22 @@ target an instance of `versa`, which is a different deploy).
   For Pattern B (arbitrary name), only the single `<key>` form
   works.
 
-### Auto port mapping — inherited container ports, auto-allocated on 127.0.0.1
+### Publishing endpoints — by name, derived on 127.0.0.1 (DESIGN D-PUB)
 
-A box's published CONTAINER ports are inherited from its candy chain (boxes
-declare no `port:` — see `/charly-image:image` "Ports"). At `charly config`,
-`ResolveDeployPorts` maps EACH inherited container port to a host:container
-publish entry: a fresh free **`127.0.0.1`** host port is auto-allocated unless
-the deploy explicitly **pins** it. The result persists as `resolved_port:` and a
-prior allocation is reused for stability across `charly update`. `localizePort` +
-`BindAddress` (default `127.0.0.1`) bind every published port — auto-allocated
-and pinned alike — to loopback only; `charly status` shows the live mapping and
-check probes resolve it via `${HOST_PORT:N}`.
+A box's ports are its ENDPOINTS, inherited from its candy chain (`provide: {endpoint:
+…}`; boxes declare none — see `/charly-image:image`). A deployment publishes them BY NAME
+with `publish: {<endpoint>: {port: N | auto, address}}`, `address` `127.0.0.1` by default
+(D-PUB-1). One resolver (`deploykit.ResolveDeployPublications`) realizes each:
+
+- a **number** pins that host port; one another deployment holds is refused, naming it;
+- **no port** DERIVES one from the deployment's identity within the local document's
+  `port_range`, stable across `charly update` and distinct per deployment and instance;
+- **`auto`** leases a free port of `port_range` at every realization, never one another
+  deployment's pinned or derived port names.
+
+The realized ports are the deployment's `publication` state, never written back into a
+document; `charly status` shows `endpoint → address:port`, and check probes resolve them
+via `${HOST_PORT:N}`.
 
 ### Peer-to-peer between MEMBERS — how one member reaches another
 
@@ -379,28 +384,27 @@ has no DNS dependency and therefore cannot fail this way. Use the member name wh
 the peer must genuinely be addressed by name, and expect that a bed doing so will
 fail on a host whose aardvark has been stranded by an earlier teardown.
 
-A deploy/bed `port:` entry is a **PIN** (`host:container`) for specific container
-ports — the rest still auto-allocate (it is no longer a wholesale replacement,
-and the legacy `port: [auto]` sentinel is retired — absence IS auto). Pin only
-when you need a fixed, predictable host port:
+Pin only when you need a fixed, predictable host port; everything else derives:
 
 ```yaml
 jupyter:
   pod:
     image: jupyter
-    port: ["8888:8888"]   # pin 8888 for a stable bookmark; other ports auto-allocate
+    publish: {web: {port: 8888}}   # pin the `web` endpoint for a stable bookmark; others derive
 ```
 
-**Port resolution is keyed by deploy-key, not image short-name.** Each deploy
-entry's quadlet `PublishPort=` is sourced from THAT entry's own
-`resolved_port:`/`port:`, looked up by its deploy key. Multiple deploys backed by
+The endpoint names are `charly box inspect <box> --format endpoints`.
+
+**Publication is keyed by deploy-key, not image short-name.** Each deploy
+entry's quadlet `PublishPort=` is rendered from THAT entry's own
+`publication` record (`kit.PublishMappings`), looked up by its deploy key. Multiple deploys backed by
 the same image short-name on one host (Pattern A instances, Pattern B
 pinned/canary deploys, and disposable check deploys whose `image:` matches a running
 production deploy) each get their own independent ports — a bed's
-auto-allocation never collides with a sibling's (the allocator excludes other
-deploys' host ports). `MergeDeployOntoMetadata` and `dc.Lookup` both take the
+derived or `auto` port never collides with a sibling's (the resolver excludes every
+other deployment's recorded ports). `MergeDeployOntoMetadata` and `dc.Lookup` both take the
 deploy key (typically `c.Image`), never a value derived from the baked
-`ai.opencharly.box` label, so an entry's resolved ports are never clobbered by a
+`ai.opencharly.box` label, so an entry's publications are never clobbered by a
 sibling that merely shares the image.
 
 ### Why `image:` is required (R10 implication)
@@ -837,11 +841,13 @@ Deployment commands (`charly config`, `start`, `status`, `logs`, `update`, `remo
 Deploy multiple containers of the same image with `-i <instance>`:
 
 ```bash
-charly config selkies-desktop -i work -e TS_HOSTNAME=work -p 3001:3000
-charly config selkies-desktop -i personal -p 3002:3000
+charly config selkies-desktop -i work -e TS_HOSTNAME=work
+charly config selkies-desktop -i personal
 charly start selkies-desktop -i work
 charly start selkies-desktop -i personal
 ```
+
+Each instance's ports are derived from its own identity (D-PUB-3), so the two never collide and no `--publish` is needed.
 
 **Deploy key convention:** Base images use `selkies-desktop` as the charly.yml key. Instances use `selkies-desktop/work` (slash-separated). Functions: `DeployKey()` constructs keys, `ParseDeployKey()` splits them back (`spec/spec/deploy_key.go` — the former `charly/deploy.go` is DELETED, K-wave 2).
 

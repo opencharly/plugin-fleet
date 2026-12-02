@@ -24,8 +24,9 @@ import (
 // OpValidate) with a canned error reply per kind ("" = valid) and captures the last params for
 // assertion. Every other method errors loudly (unreachable by these tests).
 type egressStubClient struct {
-	replies    map[string]string
-	lastParams map[string]string
+	nopSeamExecutorClient // every leg this stub does not override (the host store RPCs among them)
+	replies               map[string]string
+	lastParams            map[string]string
 }
 
 func (e *egressStubClient) Venue(context.Context, *pb.Empty, ...grpc.CallOption) (*pb.VenueReply, error) {
@@ -209,7 +210,8 @@ func TestEgressValidate_ProviderErrorIsLoud(t *testing.T) {
 // egressErrorClient wraps an egressStubClient and fails every InvokeProvider call — the
 // "provider not registered / unreachable" case the shim must propagate loudly.
 type egressErrorClient struct {
-	inner *egressStubClient
+	nopSeamExecutorClient // every leg this stub does not override (the host store RPCs among them)
+	inner                 *egressStubClient
 }
 
 func (e *egressErrorClient) InvokeProvider(ctx context.Context, in *pb.InvokeProviderRequest, opts ...grpc.CallOption) (*pb.InvokeReply, error) {

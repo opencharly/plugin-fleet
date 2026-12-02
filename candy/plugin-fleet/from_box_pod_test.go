@@ -24,18 +24,22 @@ import (
 // OpConfigSetup) with an empty reply and captures the request for assertion. Every other method
 // errors loudly (unreachable by these tests).
 type fromBoxStubClient struct {
-	lastClass string
-	lastWord  string
-	lastOp    string
-	lastReq   specPodConfigSetupRequest
+	nopSeamExecutorClient // every leg this stub does not override (the host store RPCs among them)
+	lastClass             string
+	lastWord              string
+	lastOp                string
+	lastReq               specPodConfigSetupRequest
 }
 
 // specPodConfigSetupRequest is the subset of spec.PodConfigSetupRequest these tests assert.
 type specPodConfigSetupRequest struct {
-	Box         string          `json:"box"`
-	Instance    string          `json:"instance,omitempty"`
-	Env         []string        `json:"env,omitempty"`
-	Port        []string        `json:"port,omitempty"`
+	Box      string   `json:"box"`
+	Instance string   `json:"instance,omitempty"`
+	Env      []string `json:"env,omitempty"`
+	Publish  map[string]struct {
+		Port    json.RawMessage `json:"port,omitempty"`
+		Address string          `json:"address"`
+	} `json:"publish,omitempty"`
 	ExplicitRef string          `json:"explicit_ref,omitempty"`
 	HostEnvJSON json.RawMessage `json:"host_env_json,omitempty"`
 }
@@ -115,7 +119,7 @@ func TestRunFromBoxPod_InvokesConfigSetupWithExplicitRef(t *testing.T) {
 		Ref:      "ghcr.io/opencharly/selkies-kde-nvidia:2026.153.1026",
 		Instance: "work",
 		Env:      []string{"FOO=bar"},
-		Port:     []string{"5901:5900"},
+		Publish:  []string{"vnc=5901"},
 	}
 	if err := runFromBoxPod(c); err != nil {
 		t.Fatalf("runFromBoxPod: %v", err)
@@ -126,6 +130,10 @@ func TestRunFromBoxPod_InvokesConfigSetupWithExplicitRef(t *testing.T) {
 	// The deploy name derives from the image ref basename (no explicit Name).
 	if stub.lastReq.Box != "selkies-kde-nvidia" {
 		t.Fatalf("deploy name not derived from ref: %q", stub.lastReq.Box)
+	}
+	// --publish rides to deploy:pod as the named publication, never a host:container pin (D-PUB-1).
+	if p, ok := stub.lastReq.Publish["vnc"]; !ok || string(p.Port) != "5901" || p.Address != "127.0.0.1" {
+		t.Fatalf("publish not carried: %+v", stub.lastReq.Publish)
 	}
 	if stub.lastReq.Instance != "work" || stub.lastReq.ExplicitRef != c.Ref {
 		t.Fatalf("request missing instance/explicit_ref: %+v", stub.lastReq)

@@ -54,45 +54,42 @@ func TestCanonicalizeDeployArg(t *testing.T) {
 // TestMergeDeployOntoMetadata_KeyedByDeployNameNotImage guards the bug class
 // where MergeDeployOntoMetadata looked up the deploy overlay by meta.Box (the
 // baked ai.opencharly.box short-name) instead of the caller's deploy key. A
-// kind:check bed (key "check-cachyos-ollama-pod", image "ollama") that remaps
-// 45434:11434 MUST keep its own port even when a sibling production deploy keyed
-// "ollama" publishes the image-default 11434 — otherwise the bed's quadlet
-// inherits 11434 and collides with the running same-image service at start
-// (rootlessport "address already in use"). Fails against the pre-fix code, which
-// keyed on meta.Box and therefore returned 11434 for the bed too.
+// kind:check bed (key "check-cachyos-ollama-pod", image "ollama") MUST get its own
+// entry even when a sibling production deploy keyed "ollama" exists — otherwise the
+// bed inherits the production deploy's overrides. Fails against the pre-fix code,
+// which keyed on meta.Box and therefore returned the sibling's entry for the bed too.
 func TestMergeDeployOntoMetadata_KeyedByDeployNameNotImage(t *testing.T) {
-	// A deploy's published ports are its persisted ResolvedPort (the auto-
-	// allocated / pinned host:container mapping charly config computed). The merge
-	// applies the entry resolved BY DEPLOY KEY — never a sibling's, never the
-	// image-label container ports.
+	// The merge applies the entry resolved BY DEPLOY KEY — never a sibling's that shares the
+	// image. (A deployment's published ports are its own `publication` record, read by key at
+	// the same lookup; D-PUB-3.)
 	dc := &deploykit.DeployConfig{
 		Deploy: map[string]spec.DeployNode{
-			"ollama":                   {ResolvedPort: []string{"11434:11434"}},
-			"check-cachyos-ollama-pod": {Image: "ollama", ResolvedPort: []string{"45434:11434"}},
+			"ollama":                   {Env: map[string]string{"ROLE": "prod"}},
+			"check-cachyos-ollama-pod": {Image: "ollama", Env: map[string]string{"ROLE": "bed"}},
 		},
 	}
 
-	// Bed: deploy key differs from the baked image short-name. The merge must
-	// resolve the bed's OWN ResolvedPort, not the sibling "ollama" deploy.
-	bedMeta := &spec.BoxMetadata{Box: "ollama", Port: []string{"11434"}}
+	// Bed: deploy key differs from the baked image short-name. The merge must resolve the
+	// bed's OWN entry, not the sibling "ollama" deploy.
+	bedMeta := &spec.BoxMetadata{Box: "ollama"}
 	deploykit.MergeDeployOntoMetadata(bedMeta, dc, "check-cachyos-ollama-pod", "")
-	if len(bedMeta.Port) != 1 || bedMeta.Port[0] != "45434:11434" {
-		t.Errorf("bed merge: got Ports=%v, want [45434:11434] (must not pick up sibling 'ollama' deploy or the image default)", bedMeta.Port)
+	if len(bedMeta.Env) != 1 || bedMeta.Env[0] != "ROLE=bed" {
+		t.Errorf("bed merge: got Env=%v, want [ROLE=bed] (must not pick up sibling 'ollama' deploy)", bedMeta.Env)
 	}
 
 	// Plain deploy: key == image short-name. Resolves its own entry as before.
-	plainMeta := &spec.BoxMetadata{Box: "ollama", Port: []string{"11434"}}
+	plainMeta := &spec.BoxMetadata{Box: "ollama"}
 	deploykit.MergeDeployOntoMetadata(plainMeta, dc, "ollama", "")
-	if len(plainMeta.Port) != 1 || plainMeta.Port[0] != "11434:11434" {
-		t.Errorf("plain merge: got Ports=%v, want [11434:11434]", plainMeta.Port)
+	if len(plainMeta.Env) != 1 || plainMeta.Env[0] != "ROLE=prod" {
+		t.Errorf("plain merge: got Env=%v, want [ROLE=prod]", plainMeta.Env)
 	}
 
 	// Instance deploy: "<base>/<instance>" key form resolves correctly.
-	dc.Deploy["selkies/work"] = spec.DeployNode{Image: "selkies", ResolvedPort: []string{"3001:3000"}}
-	instMeta := &spec.BoxMetadata{Box: "selkies", Port: []string{"3000"}}
+	dc.Deploy["selkies/work"] = spec.DeployNode{Image: "selkies", Env: map[string]string{"ROLE": "work"}}
+	instMeta := &spec.BoxMetadata{Box: "selkies"}
 	deploykit.MergeDeployOntoMetadata(instMeta, dc, "selkies", "work")
-	if len(instMeta.Port) != 1 || instMeta.Port[0] != "3001:3000" {
-		t.Errorf("instance merge: got Ports=%v, want [3001:3000]", instMeta.Port)
+	if len(instMeta.Env) != 1 || instMeta.Env[0] != "ROLE=work" {
+		t.Errorf("instance merge: got Env=%v, want [ROLE=work]", instMeta.Env)
 	}
 }
 

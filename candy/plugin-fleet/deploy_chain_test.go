@@ -43,7 +43,6 @@ func TestResolveDeployChain_VmFlat(t *testing.T) {
 			Target: "vm",
 			VmState: &spec.VmDeployState{
 				SSHUser: "arch",
-				SSHPort: 2222,
 			},
 		},
 	}
@@ -70,7 +69,6 @@ func TestResolveDeployChain_VmInnerPod(t *testing.T) {
 			Target: "vm",
 			VmState: &spec.VmDeployState{
 				SSHUser: "arch",
-				SSHPort: 2222,
 			},
 			Member: []spec.Member{
 				{Name: "inner", Position: spec.PositionInSubstrate, Node: innerNode},
@@ -115,7 +113,6 @@ func TestResolveDeployChain_ThreeDeep(t *testing.T) {
 			Target: "vm",
 			VmState: &spec.VmDeployState{
 				SSHUser: "arch",
-				SSHPort: 2222,
 			},
 			Member: []spec.Member{
 				{Name: "inner", Position: spec.PositionInSubstrate, Node: innerNode},
@@ -166,7 +163,6 @@ func TestResolveDeployChain_UnknownNestedChild(t *testing.T) {
 			Target: "vm",
 			VmState: &spec.VmDeployState{
 				SSHUser: "arch",
-				SSHPort: 2222,
 			},
 			Member: []spec.Member{
 				{Name: "inner-app", Position: spec.PositionInSubstrate, Node: &spec.DeployNode{Target: "pod"}},

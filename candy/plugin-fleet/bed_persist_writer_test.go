@@ -49,7 +49,7 @@ func bedTestMarshalNode(_ string, node *deploykit.DeployNode) (*yaml.Node, error
 // merge/preserve contract). There is no lighter-weight node-form-aware reader at the deploykit
 // layer (sdk/loaderkit's real decoder needs a live executor/registry a standalone plugin test
 // has none of) — this is a THIN, TEST-SCOPED decoder for exactly the shapes this suite's
-// fixtures use (pod/local/group discriminators; image/engine/resolved_image/port/disposable/
+// fixtures use (pod/local/group discriminators; image/engine/resolved_image/publish/disposable/
 // requires_exclusive/preemptible scalar fields; Children vs Members disambiguated by whether
 // the parent's own discriminator is "group"), not a general node-form parser.
 func bedTestLoadDeployConfig() (*deploykit.DeployConfig, error) {
@@ -125,11 +125,10 @@ func bedTestDecodeNode(entryMap map[string]any) *spec.DeployNode {
 		if b, ok := discBody["disposable"].(bool); ok {
 			node.Disposable = &b
 		}
-		if ports, ok := discBody["port"].([]any); ok {
-			for _, p := range ports {
-				if s, ok := p.(string); ok {
-					node.Port = append(node.Port, s)
-				}
+		if pub, ok := discBody["publish"]; ok {
+			// The named publications (D-PUB-1): re-decode the generic map through the real type.
+			if raw, err := yaml.Marshal(pub); err == nil {
+				_ = yaml.Unmarshal(raw, &node.Publish)
 			}
 		}
 		if reqs, ok := discBody["requires_exclusive"].([]any); ok {
@@ -172,9 +171,6 @@ func bedTestDecodeNode(entryMap map[string]any) *spec.DeployNode {
 			state := &spec.VmDeployState{}
 			if s, ok := vs["instance_id"].(string); ok {
 				state.InstanceID = s
-			}
-			if n, ok := vs["ssh_port"].(int); ok {
-				state.SSHPort = n
 			}
 			node.VmState = state
 		}
@@ -345,7 +341,7 @@ func TestPersistBedDeployOverrides_RoundtripsArbiterFields(t *testing.T) {
 }
 
 // TestPersistBedDeployOverrides_SeedsPortBeforeConfig pins the fix for the bug class where a
-// kind:check pod bed's project-declared deploy-shaped fields (port:/volume:/env:/tunnel:) never
+// kind:check pod bed's project-declared deploy-shaped fields (publish:/volume:/env:/tunnel:) never
 // reached the per-host deploy.yml. PersistBedDeployOverrides seeds the bed node's overrides up
 // front so the existing charly config -> MergeDeployOntoMetadata -> quadlet path honors them.
 func TestPersistBedDeployOverrides_SeedsPortBeforeConfig(t *testing.T) {
@@ -359,21 +355,21 @@ func TestPersistBedDeployOverrides_SeedsPortBeforeConfig(t *testing.T) {
 ollama:
     pod:
         image: ollama
-        port:
-            - 11434:11434
+        publish:
+            api: {port: 11434}
 `
 	path := filepath.Join(dir, "charly", "charly.yml")
 	if err := os.WriteFile(path, []byte(initialYAML), 0600); err != nil {
 		t.Fatalf("write initial: %v", err)
 	}
 
-	// A bed whose key differs from its image and whose port remaps off the image default —
+	// A bed whose key differs from its image and whose publication pins off the sibling's port —
 	// exactly the check-cachyos-ollama-pod shape.
 	disp := true
 	bed := spec.DeployNode{
 		Target:     "pod",
 		Image:      "ollama",
-		Port:       []string{"45434:11434"},
+		Publish:    map[string]spec.Publication{"api": {Address: "127.0.0.1", Port: &spec.PublicationPort{Pinned: 45434}}},
 		Disposable: &disp,
 		Lifecycle:  "dev",
 	}
@@ -387,8 +383,8 @@ ollama:
 	if !ok {
 		t.Fatal("bed entry not seeded into deploy.yml")
 	}
-	if len(entry.Port) != 1 || entry.Port[0] != "45434:11434" {
-		t.Errorf("bed port not seeded: got %v, want [45434:11434]", entry.Port)
+	if p := entry.Publish["api"].Port; p == nil || p.Pinned != 45434 {
+		t.Errorf("bed publication not seeded: got %+v, want api pinned 45434", entry.Publish)
 	}
 	if entry.Image != "ollama" || entry.Target != "pod" {
 		t.Errorf("bed image/target not seeded: got image=%q target=%q", entry.Image, entry.Target)
@@ -398,7 +394,7 @@ ollama:
 	}
 	// The sibling production deploy must be untouched (distinct key).
 	sib, ok := dc.Deploy["ollama"]
-	if !ok || len(sib.Port) != 1 || sib.Port[0] != "11434:11434" {
+	if p := sib.Publish["api"].Port; !ok || p == nil || p.Pinned != 11434 {
 		t.Errorf("sibling 'ollama' deploy clobbered: got %+v", sib)
 	}
 }
