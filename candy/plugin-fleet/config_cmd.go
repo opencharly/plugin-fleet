@@ -3,6 +3,7 @@ package deploy
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/opencharly/sdk/deploykit"
@@ -287,9 +288,9 @@ func runFleetReset(box, instance string) error {
 func removeDroppedEntry(key string) (bool, error) {
 	// A deploy entry can never share a name with a reserved top-level section, so refuse those
 	// outright: matching on the key alone would otherwise delete `cache:`/`provides:`/`ledger:`/
-	// `system:` for a box that happens to be named the same.
-	switch key {
-	case "cache", "provides", "ledger", "system", "defaults":
+	// `system:`/`default:`/`section:` for a box that happens to be named the same. The reserved
+	// set is the contract's generated #NodeDoc directive list, never a copy of it.
+	if slices.Contains(spec.DocDirectives, key) {
 		return false, nil
 	}
 	path, err := kit.DefaultDeployConfigPath()
