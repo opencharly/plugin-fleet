@@ -297,7 +297,7 @@ target an instance of `versa`, which is a different deploy).
   the field into legacy entries).
 - **The `image:` value is either**:
   - a **short name** (e.g. `versa`) — resolved against the `candy:`
-    image entries (those carrying `base:`/`from:`) in `charly.yml` to the currently-built tag, OR
+    image entries (those carrying `base:`/`from:`) in `charly.yml` to the tag its last build produced, OR
   - a **fully-qualified registry ref** (e.g.
     `ghcr.io/opencharly/versa:2026.131.2134` or
     `…@sha256:…`) — pinned to that exact image, never re-resolved.
@@ -345,7 +345,7 @@ free `127.0.0.1` host port (see above) and reachable from check probes as
 `${HOST_PORT:N}`. No name resolution is involved at all.
 
 **The failure mode you will actually hit.** Member-name resolution depends on
-`aardvark-dns` running in the network namespace podman is CURRENTLY using. podman
+`aardvark-dns` running in the network namespace podman is using at that moment. podman
 tears the rootless netns down when the container count reaches zero and creates a
 fresh one on the next start — but it does NOT restart aardvark, which keeps
 serving the dead namespace. Then:
@@ -494,11 +494,10 @@ Source: `sdk/deploykit/security.go`, `sdk/deploykit/quadlet.go`.
 writes the quadlet from THAT; `charly config` afterwards regenerates the unit from the stored deploy, not
 from the manifest. So changing `security_opt`, `privileged`, `cap_add`, `devices` or a volume in the
 entity/candy leaves an existing deployment carrying its OLD posture until you `charly deploy add` again
-(or `charly update`, which re-resolves for the update it performs). Measured on a GPU pod during the
-Strata cutover: the unit carried `UserNS=host`, `User=0:0`,
-`PodmanArgs=--security-opt no-new-privileges`, `AddDevice=nvidia.com/gpu=all` and an env-target
-`Secret=` — all of them captured at `deploy add` — and a reviewer's correct objection was that the
-manifest claimed a security setting the unit did not carry, because the deploy predated the edit.
+(or `charly update`, which re-resolves for the update it performs). Everything the unit carries —
+`UserNS=`, `User=`, `PodmanArgs=--security-opt …`, `AddDevice=`, an env-target `Secret=` — is
+captured at `deploy add`, so a manifest edit made after it claims a setting the running unit does not
+carry.
 
 **Assert it at the unit, not in the manifest** — this is the cheap check and the one that answers:
 
@@ -517,9 +516,9 @@ bind. Two consequences that belong here:
 - `plugin-deploy-pod` DERIVES the user-namespace decision from the resolved deploy (a CDI device
   present ⇒ `userns=host` + container root), so a pod inherits the right shape without declaring it —
   but a hand `podman run` or a new emitter must apply the same rule.
-- the workload then needs **no capability at all**: measured green with `--cap-drop ALL
-  --security-opt no-new-privileges`. `#Security` cannot yet express `cap_drop`
-  (opencharly/spec#398), so a pod declares `security_opt: [no-new-privileges]` and cannot state the rest.
+- the workload then needs **no capability at all**: it runs with `--cap-drop ALL
+  --security-opt no-new-privileges`. `#Security` has no `cap_drop` field, so a pod declares
+  `security_opt: [no-new-privileges]` and cannot state the rest.
 
 ### Image Transfer
 
@@ -691,6 +690,16 @@ my-app:
 ```
 
 Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline — the scalars (`image:` for a pod, `from:` to inherit a same-kind template, `disposable`, `lifecycle`, `description`, `dns`, `acme_email`, `env_file`, `network`, `engine`) AND every collection (`tunnel`, `volume`, `port`, `env` — a map, `security`, `secret`, `sidecar`, `add_candy`, `install_opts`). The only named children a deploy carries are member sub-entities (see "Sibling members" below).
+
+### Reserved top-level names
+
+A top-level key of the per-host `charly.yml` is a deploy entry unless it is a reserved document
+directive: the contract's generated `spec.DocDirectives` list (`default:`, `section:`, `cache:`,
+`ledger:`, `system:`, `clean:`, `provides:`, …). Code that tells a deploy entry from a section reads
+that list and never keeps a copy of it, so a directive the schema adds is reserved everywhere at
+once. `charly deploy reset <name>` therefore declines a reserved name rather than delete the
+section of that name, and a local file whose top level carries `default:` classifies as a box
+document.
 
 ### The substrate node, `add_candy:`, and `install_opts:` fields
 
@@ -987,7 +996,7 @@ openclaw:
 
 Requires the `socat` layer as a dependency. The relay runs as a `relay-<port>` service in the configured init system. See `/charly-openclaw:openclaw` for an example.
 
-**Chrome CDP exception:** Chrome DevTools no longer uses `port_relay`. Chrome 146+ rejects connections with non-localhost Host headers, so a simple socat relay is insufficient. Instead, Chrome uses a `cdp-proxy` Python supervisord service that listens on `0.0.0.0:9222`, forwards to Chrome on `127.0.0.1:9223` with Host header rewriting, and rewrites response URLs (e.g., `webSocketDebuggerUrl`) with Content-Length correction. See `/charly-selkies:chrome` and `/charly-check:cdp` for details.
+**Chrome CDP exception:** Chrome DevTools does not use `port_relay`: Chrome 146+ rejects connections with non-localhost Host headers, so a simple socat relay is insufficient. Instead, Chrome uses a `cdp-proxy` Python supervisord service that listens on `0.0.0.0:9222`, forwards to Chrome on `127.0.0.1:9223` with Host header rewriting, and rewrites response URLs (e.g., `webSocketDebuggerUrl`) with Content-Length correction. See `/charly-selkies:chrome` and `/charly-check:cdp` for details.
 
 ## Provides Configuration
 
@@ -1261,7 +1270,7 @@ webapp:                            # an operator deploy + a companion member
 - `/charly-build:charly-mcp-cmd` — verify the MCP endpoints declared by `provides.mcp:` entries are actually reachable (`charly check live <image> --filter mcp`); note the **port-publishing gotcha** when a `port:` override in charly.yml predates a newly-added mcp-providing layer
 - `/charly-image:image` — Image configuration, OCI label emission, `sdk/deploykit/capabilities.go` tunnel read-skip
 - `/charly-image:layer` — Unified `service:` schema (use_packaged + structured custom), `env_provide`/`env_require`/`env_accept` field declarations, security resource caps
-- `/charly-check:check` — Local `check:` in charly.yml overlays image-baked deploy defaults: entries with matching `id:` replace, otherwise append. `id: X, skip: true` disables a baked check without a replacement.
+- `/charly-check:check` — Local `check:` in charly.yml overlays the image-baked checks — entries with matching `id:` replace, otherwise append. `id: X, skip: true` disables a baked check without a replacement.
 
 **Canonical layer worked examples:**
 - `/charly-selkies:chrome` — cgroup resource-caps consumer (caps bound a Chrome crash loop)

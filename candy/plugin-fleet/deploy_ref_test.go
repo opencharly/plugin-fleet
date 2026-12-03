@@ -191,8 +191,8 @@ func TestResolveDeployRef_LocalPath(t *testing.T) {
 }
 
 // TestResolveDeployRef_LocalPathDocumentDefault: a document whose only box marker is its
-// `default:` (#DocumentDefault, D-DEF-2) classifies as a box, and the retired `defaults:`
-// spelling (D-DEF-1) is no marker at all.
+// `default:` (#DocumentDefault, D-DEF-2) classifies as a box, and a `defaults:` key is no
+// marker at all, because a default is written `default` only (D-DEF-1).
 func TestResolveDeployRef_LocalPathDocumentDefault(t *testing.T) {
 	dir := t.TempDir()
 	docPath := filepath.Join(dir, "project.yml")
@@ -202,11 +202,11 @@ func TestResolveDeployRef_LocalPathDocumentDefault(t *testing.T) {
 	if got, err := resolveDeployRef(testEnvelope(), docPath, ""); err != nil || got.Kind != RefKindBox {
 		t.Fatalf("document default: got %+v err=%v, want box", got, err)
 	}
-	retiredPath := filepath.Join(dir, "retired.yml")
-	if err := os.WriteFile(retiredPath, []byte("defaults:\n  registry: ghcr.io/example\n"), 0o644); err != nil {
+	pluralPath := filepath.Join(dir, "plural.yml")
+	if err := os.WriteFile(pluralPath, []byte("defaults:\n  registry: ghcr.io/example\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := resolveDeployRef(testEnvelope(), retiredPath, ""); err == nil {
-		t.Fatalf("retired defaults: got %+v, want no recognized box or candy keys", got)
+	if got, err := resolveDeployRef(testEnvelope(), pluralPath, ""); err == nil {
+		t.Fatalf("defaults: got %+v, want no recognized box or candy keys", got)
 	}
 }
