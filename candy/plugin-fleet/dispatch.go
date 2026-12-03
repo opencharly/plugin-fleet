@@ -104,26 +104,54 @@ func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCan
 		if err != nil {
 			return nil, "", nil, fmt.Errorf("compiling --add-candy %q: %w", al, err)
 		}
-		// Mark each plan's own candy (plus transitive deps) as overlay candies so the Pod target
-		// picks them ALL up — not just the user-facing ref name.
-		overlayNames := make([]string, 0, len(alPlans)+1)
-		for _, p := range alPlans {
-			if p.Candy != "" {
-				overlayNames = append(overlayNames, p.Candy)
-			}
-		}
-		// ALSO carry the ORIGINAL authored add_candy ref `al` (possibly REMOTE/qualified) alongside
-		// the bare resolved candy name(s): a bare candy name is a silent no-op for a REMOTE ref in
-		// the downstream resolved-project re-fetches (ScanAllCandyWithConfigOpts gates on
-		// IsRemoteCandyRef), so without the qualified ref itself those re-fetches never fetch a remote
-		// add_candy at all (RCA'd K1-alpha regression: check-addcandy-pod's overlay-deploy path).
-		overlayNames = append(overlayNames, al)
-		for _, p := range alPlans {
-			p.AddCandies = append(p.AddCandies, overlayNames...)
-		}
-		plans = append(plans, alPlans...)
+		plans = mergeAddCandyPlans(plans, alPlans, al)
 	}
 	return plans, base, candySet, nil
+}
+
+// mergeAddCandyPlans folds one add_candy entry's compiled plans into the deploy's plan set, so every
+// candy is planned ONCE (D-CANDY-2: a stack lists each candy once). Each add_candy entry compiles as
+// its own selection with its full require closure, so two entries that share a dependency — the
+// k3s-server and helm-chart closures both carry k3s, k3s-kernel, plugin-kube and k3s-server — would
+// otherwise walk that dependency twice, re-running its install steps and any RebootStep it carries
+// (opencharly/plugin-fleet#72). The first occurrence of a candy keeps its position, which the
+// earlier closure's topo-sort already placed before every dependent; a later duplicate is dropped.
+//
+// The overlay marking survives the drop: every plan of the entry — kept or dropped — names its candy
+// (plus transitive deps) and the ORIGINAL authored add_candy ref `al` as overlay candies, and a dropped
+// plan's marking is merged into the kept plan of the same candy. A bare candy name is a silent no-op
+// for a REMOTE ref in the downstream resolved-project re-fetches (ScanAllCandyWithConfigOpts gates on
+// IsRemoteCandyRef), so the qualified ref itself must stay on some plan or those re-fetches never fetch
+// a remote add_candy at all (RCA'd K1-alpha regression: check-addcandy-pod's overlay-deploy path).
+func mergeAddCandyPlans(plans, alPlans []*spec.InstallPlan, al string) []*spec.InstallPlan {
+	overlayNames := make([]string, 0, len(alPlans)+1)
+	for _, p := range alPlans {
+		if p.Candy != "" {
+			overlayNames = append(overlayNames, p.Candy)
+		}
+	}
+	overlayNames = append(overlayNames, al)
+
+	kept := make(map[string]*spec.InstallPlan, len(plans)+len(alPlans))
+	for _, p := range plans {
+		if p.Candy != "" {
+			if _, ok := kept[p.Candy]; !ok {
+				kept[p.Candy] = p
+			}
+		}
+	}
+	for _, p := range alPlans {
+		if first, dup := kept[p.Candy]; dup && p.Candy != "" {
+			first.AddCandies = deploykit.AppendUnique(first.AddCandies, overlayNames...)
+			continue
+		}
+		p.AddCandies = deploykit.AppendUnique(p.AddCandies, overlayNames...)
+		if p.Candy != "" {
+			kept[p.Candy] = p
+		}
+		plans = append(plans, p)
+	}
+	return plans
 }
 
 // compileRefSelection dispatches a primary ref (box vs candy) to the shared in-proc compiler,
