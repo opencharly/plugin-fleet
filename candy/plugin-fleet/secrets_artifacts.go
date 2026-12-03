@@ -26,15 +26,17 @@ import (
 // instead of the former core resolveKubePlugin/connectPluginByWord/InvokeWithExecutor registry dance.
 
 // candiesForPlans resolves the candies backing plans PLUGIN-SIDE from the resolved-project envelope
-// (envelopeCandyModels — the SAME candy set command:deploy already fetched to compile the plans) +
-// the shared deploykit.SelectCandiesForPlans pick. #55 K4: no host scan, no "deploy-candy-secrets"
-// seam — the envelope already holds every candy the plan references (by construction).
+// (envelopeCandyModels) + the shared deploykit.SelectCandiesForPlans pick. #55 K4: no host scan, no
+// "deploy-candy-secrets" seam. The envelope is fetched WITH the plans' add_candy refs
+// (deploykit.PlanAddCandyRefs, the same refs the compile widened its own envelope with), so a REMOTE
+// add_candy outside the project closure is in it; a candy still missing is an error, never a silent
+// skip that would drop its secret_require values and artifacts (opencharly/plugin-fleet#70).
 func candiesForPlans(dir string, plans []*deploykit.InstallPlan) ([]spec.CandyReader, error) {
-	rp, err := fetchResolvedProject(dir, nil, false)
+	rp, err := fetchResolvedProject(dir, deploykit.PlanAddCandyRefs(plans, ""), false)
 	if err != nil {
 		return nil, err
 	}
-	return deploykit.SelectCandiesForPlans(plans, envelopeCandyModels(rp)), nil
+	return deploykit.SelectCandiesForPlans(plans, envelopeCandyModels(rp))
 }
 
 // injectCandySecrets resolves the candies backing plans + their secret_requires:/secret_accepts: env
