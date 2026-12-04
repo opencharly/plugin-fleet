@@ -694,10 +694,10 @@ Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) 
 ### Reserved top-level names
 
 A top-level key of the per-host `charly.yml` is a deploy entry unless it is a reserved document
-directive: the contract's generated `spec.DocDirectives` list (`default:`, `section:`, `cache:`,
-`ledger:`, `system:`, `clean:`, `provides:`, …). Code that tells a deploy entry from a section reads
-that list and never keeps a copy of it, so a directive the schema adds is reserved everywhere at
-once. `charly deploy reset <name>` therefore declines a reserved name rather than delete the
+directive: a name in the contract's generated `spec.DocDirectives` list (the `#NodeDoc` directive
+keys, the document's `default:` and `section:` among them). Code that tells a deploy entry from a
+section reads that list and never keeps a copy of it, so a directive the schema adds is reserved
+everywhere at once. `charly deploy reset <name>` therefore declines a reserved name rather than delete the
 section of that name, and a local file whose top level carries `default:` classifies as a box
 document.
 
