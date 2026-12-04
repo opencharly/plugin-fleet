@@ -86,7 +86,7 @@ func (c *DeployAddCmd) Run() error {
 	// and deployName "", then failed ResolveTarget with `deployment "": target "pod" ... not
 	// connected` — a total block for this whole call shape. Reproduced live on this branch,
 	// BEFORE this fix, for both `deploy add host <candy>` and `deploy add <fresh-name> <ref>`
-	// (see this repo's CHANGELOG for the pasted repro). Passing c.Name as path lets
+	// (the repro is in the merging PR's body, at its tag). Passing c.Name as path lets
 	// classifyNodeTarget's pathLeaf(path) check work (path="host" → target "local") and
 	// dispatchOne's `if path != "" { deployName = path }` carry the real name through — node stays
 	// nil (no charly.yml entry to resolve).

@@ -20,8 +20,7 @@ import (
 )
 
 // deploy_target.go — the S3b move: the ORCHESTRATION bulk of the former core-resident
-// deploy-target dispatcher and substrate lifecycle proxy (see CHANGELOG/2026.203.0212.md for the
-// full migration narrative), ported here behind the ONE generic sdk.OpDeployDispatch
+// deploy-target dispatcher and substrate lifecycle proxy, ported here behind the ONE generic sdk.OpDeployDispatch
 // selector. What did NOT move (per the Unit-6 design note's Q1-Q4 dispositions, verified against
 // the actual call graph, not assumed):
 //
