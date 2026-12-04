@@ -38,7 +38,7 @@ charly deploy from-box <box>     # materialize a deploy spec from a box
   `del_resolve.go`, `deploy_target.go`, `deploy_cmd.go`, `from_box_*.go`,
   `schema/deploy.cue`, `cmd/serve/main.go`.
 - `charly.yml` — the root project manifest (`discover: candy`).
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related
 
