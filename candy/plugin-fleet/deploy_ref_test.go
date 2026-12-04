@@ -189,3 +189,24 @@ func TestResolveDeployRef_LocalPath(t *testing.T) {
 		t.Fatalf("local candy path: got %+v err=%v", got, err)
 	}
 }
+
+// TestResolveDeployRef_LocalPathDocumentDefault: a document whose only box marker is its
+// `default:` (#DocumentDefault, D-DEF-2) classifies as a box, and a `defaults:` key is no
+// marker at all, because a default is written `default` only (D-DEF-1).
+func TestResolveDeployRef_LocalPathDocumentDefault(t *testing.T) {
+	dir := t.TempDir()
+	docPath := filepath.Join(dir, "project.yml")
+	if err := os.WriteFile(docPath, []byte("default:\n  image_registry: ghcr.io/example\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := resolveDeployRef(testEnvelope(), docPath, ""); err != nil || got.Kind != RefKindBox {
+		t.Fatalf("document default: got %+v err=%v, want box", got, err)
+	}
+	pluralPath := filepath.Join(dir, "plural.yml")
+	if err := os.WriteFile(pluralPath, []byte("defaults:\n  registry: ghcr.io/example\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := resolveDeployRef(testEnvelope(), pluralPath, ""); err == nil {
+		t.Fatalf("defaults: got %+v, want no recognized box or candy keys", got)
+	}
+}

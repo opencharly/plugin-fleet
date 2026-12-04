@@ -13,7 +13,7 @@ package deploy
 //   3. Remote repo ref         "github.com/o/r[/box|candy/n][@ref]" / "@…" → spec.ParseRemoteRef.
 //
 // Disambiguation rules match the host verbatim: a `candy/<n>` subpath → candy, a `box/<n>` subpath
-// → box, a YAML with `base:`/`box:`/`defaults:` → box, with a candy marker → candy; a local name in
+// → box, a YAML with `base:`/`box:`/`default:` → box, with a candy marker → candy; a local name in
 // BOTH kinds resolves by the CALLER's preferKind (box for the primary <ref>, candy for
 // --add-candy).
 
@@ -183,7 +183,7 @@ func classifyYAMLFile(path string) (RefKind, error) {
 	if err := yaml.Unmarshal(data, &top); err != nil {
 		return "", fmt.Errorf("parsing %s: %w", path, err)
 	}
-	for _, k := range []string{"box", "base", "defaults"} {
+	for _, k := range []string{"box", "base", "default"} {
 		if _, ok := top[k]; ok {
 			return RefKindBox, nil
 		}

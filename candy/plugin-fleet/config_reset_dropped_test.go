@@ -65,11 +65,15 @@ func TestRemoveDroppedEntry_NeverTouchesAReservedSection(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "charly.yml")
 	t.Setenv(kit.DeployConfigEnv, path)
 
-	const fixture = "cache:\n    entries: 7\ngood:\n    pod:\n        image: good-image\n"
+	// Every reserved section is IN the file, so a name the guard failed to reserve would be
+	// removed and the decline below would fail.
+	const fixture = "cache:\n    entries: 7\nprovides: {}\nledger: {}\nsystem: {}\nclean: {}\n" +
+		"default:\n    image_registry: ghcr.io/example\nsection:\n    build: {}\n" +
+		"good:\n    pod:\n        image: good-image\n"
 	if err := os.WriteFile(path, []byte(fixture), 0o600); err != nil {
 		t.Fatalf("seed fixture: %v", err)
 	}
-	for _, reserved := range []string{"cache", "provides", "ledger", "system", "defaults"} {
+	for _, reserved := range []string{"cache", "provides", "ledger", "system", "clean", "default", "section"} {
 		removed, err := removeDroppedEntry(reserved)
 		if err != nil {
 			t.Fatalf("removeDroppedEntry(%q): %v", reserved, err)
