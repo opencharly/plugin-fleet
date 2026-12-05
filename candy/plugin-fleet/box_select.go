@@ -22,7 +22,7 @@ import (
 // #55 step3 unit 3b) already computed to build the envelope in the first place (no re-derivation —
 // R3), re-hydrated via deploykit.NewSpecResolvedBox
 // exactly like the BOX-VIEW shape already does host-side. The candy order comes from img.Candy
-// over the SAME envelopeCandyModels the CANDY shape uses.
+// over the SAME deploykit.EnvelopeCandyModels the CANDY shape uses.
 func resolveBoxSelection(rp *spec.ResolvedProject, req spec.DeployCompileRequest) (*buildkit.ResolvedBox, []string, error) {
 	view, ok := rp.Boxes[req.BoxRef]
 	if !ok {
@@ -30,13 +30,13 @@ func resolveBoxSelection(rp *spec.ResolvedProject, req spec.DeployCompileRequest
 	}
 	img := deploykit.NewSpecResolvedBox(view, rp.Distro, rp.Builder)
 
-	candyModels := envelopeCandyModels(rp)
+	candyModels := deploykit.EnvelopeCandyModels(rp)
 	order, err := deploykit.ResolveCandyOrder(img.Candy, candyModels, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("resolving deps for box %s: %w", req.BoxRef, err)
 	}
 	// Mirrors the OLD host compileBoxSelection's compileOrder filter (keep only candies actually
-	// present in the map) — a no-op today (envelopeCandyModels is nil-free by construction, so
+	// present in the map) — a no-op today (deploykit.EnvelopeCandyModels is nil-free by construction, so
 	// deploykit.ResolveCandyOrder either resolves every order entry or errors outright), kept as
 	// an explicit defensive filter so a FUTURE envelope change that reintroduces a present-but-nil
 	// entry fails the SAME way (drop, not silently compile a broken candy) rather than needing to
@@ -68,7 +68,7 @@ func resolveAddCandyOnBoxSelection(rp *spec.ResolvedProject, req spec.DeployComp
 	img := deploykit.NewSpecResolvedBox(view, rp.Distro, rp.Builder)
 
 	candyKey := deploykit.BareRef(req.CandyRef)
-	candyModels := envelopeCandyModels(rp)
+	candyModels := deploykit.EnvelopeCandyModels(rp)
 	if _, ok := candyModels[candyKey]; !ok {
 		return nil, nil, fmt.Errorf("add_candy %q not in resolved-project envelope", req.CandyRef)
 	}

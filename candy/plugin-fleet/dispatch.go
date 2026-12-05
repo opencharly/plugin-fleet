@@ -167,7 +167,7 @@ func (c *DeployAddCmd) compileRefSelection(ref *DeployRef, hostCtxJSON []byte, t
 	if ref.Kind == RefKindBox {
 		// BOX-REF shape (primary pod/kubernetes image): the plugin resolves the box view + candy order off
 		// the envelope (box_select.go).
-		req = spec.DeployCompileRequest{Dir: dir, BoxRef: ref.Name, HostContextJSON: hostCtxJSON, Tag: tag}
+		req = spec.DeployCompileRequest{Dir: dir, BoxRef: ref.Name, HostContextJSON: hostCtxJSON, Tag: tag, DevLocalPkg: c.DevLocalPkg}
 	} else {
 		// CANDY shape (target:local/vm/external, no base image): vm_entity is threaded TOLERANTLY —
 		// the plugin tries it against rp.Templates.VM and falls back to a plain host box on a miss
@@ -175,7 +175,7 @@ func (c *DeployAddCmd) compileRefSelection(ref *DeployRef, hostCtxJSON []byte, t
 		// The ref's SCOPE travels WITH it: this candy composes INTO the box the deploy creates,
 		// whose name is ref.Name (the compile returns the box view name, but candy-ref units keep
 		// ref.Name). A constant scope here is the #739 collision.
-		req = spec.DeployCompileRequest{Dir: dir, CandyRef: ref.Raw, VmEntity: vmEntity, HostContextJSON: hostCtxJSON, Tag: tag, ExtraCandyRefs: []spec.ExtraCandyRef{{Ref: ref.Raw, Scope: spec.BoxScope(ref.Name)}}}
+		req = spec.DeployCompileRequest{Dir: dir, CandyRef: ref.Raw, VmEntity: vmEntity, HostContextJSON: hostCtxJSON, Tag: tag, DevLocalPkg: c.DevLocalPkg, ExtraCandyRefs: []spec.ExtraCandyRef{{Ref: ref.Raw, Scope: spec.BoxScope(ref.Name)}}}
 	}
 	plans, err := compilePlansForRequest(cmdCtx, cmdExec, req)
 	if err != nil {
@@ -195,6 +195,7 @@ func (c *DeployAddCmd) compileAddCandyOnBox(alRef *DeployRef, baseBoxRef string,
 		BaseBoxRef:      baseBoxRef,
 		HostContextJSON: hostCtxJSON,
 		Tag:             tag,
+		DevLocalPkg:     c.DevLocalPkg,
 		ExtraCandyRefs:  []spec.ExtraCandyRef{{Ref: alRef.Raw, Scope: spec.BoxScope(baseBoxRef)}},
 	})
 }

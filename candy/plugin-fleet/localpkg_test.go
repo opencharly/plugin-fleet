@@ -47,34 +47,45 @@ func testPacDistroDef() *spec.ResolvedDistro {
 	}
 }
 
-// TestCompileLocalPkgStep verifies a candy's `packaging:` section + the target
-// distro's per-format `local_pkg:` block compile into a single
-// LocalPkgInstallStep carrying the published package name + the config-driven
-// LocalPkg; a candy with no packaging section, or a distro with no
-// localpkg-capable format, compiles to nothing.
+// testPackagingNode is a charly-packaging node (D-CANDY-11) whose family builds `charly`.
+func testPackagingNode() spec.CandyReader {
+	return testCandy("charly-packaging", spec.CandyModel{
+		SourceDir: "/charly/packaging",
+		Packaging: &spec.Packaging{Name: "charly", Variant: map[string]*spec.PackagingVariant{"charly": {}}},
+	}, spec.CandyView{})
+}
+
+// TestCompileLocalPkgStep verifies a check instance (D-CHK-4) compiles a candy that installs a
+// package the charly-packaging node builds into a single LocalPkgInstallStep, built in the
+// node's project and carrying the target distro's config-driven LocalPkg; outside a check
+// instance, for a candy that installs none of the node's packages, or on a distro with no
+// localpkg-capable format, it compiles to nothing.
 func TestCompileLocalPkgStep(t *testing.T) {
 	img := &buildkit.ResolvedBox{ResolvedBox: spec.ResolvedBox{Name: "charly-host", Pkg: "pac", Builder: map[string]string{"aur": "ghcr.io/opencharly/arch-builder:latest"}}, DistroDef: testPacDistroDef()}
-	hostCtx := deploykit.HostContext{MachineVenue: true, Distro: "arch"}
+	hostCtx := deploykit.HostContext{MachineVenue: true, Distro: "arch", DevPackaging: testPackagingNode()}
 
-	// A candy with no packaging section → nil (no published package to obtain).
+	// A candy that installs none of the node's packages → nil.
 	if step := deploykit.CompileLocalPkgStep(testCandy("no-pkg", spec.CandyModel{}, spec.CandyView{}), img, hostCtx); step != nil {
-		t.Errorf("candy with no packaging: should compile to nil, got %T", step)
+		t.Errorf("candy installing no charly package: should compile to nil, got %T", step)
 	}
 
-	// The charly candy's packaging section: pac resolves the format's local_pkg block.
+	// The charly install candy: pac resolves the format's local_pkg block.
 	l := testCandy("charly", spec.CandyModel{
-		SourceDir: "/layers/charly",
-		Packaging: &spec.Packaging{Name: "charly"},
+		SourceDir:   "/layers/charly",
+		TagSections: map[string]spec.TagPkgConfig{"pac": {Package: []string{"charly"}}, "rpm": {Package: []string{"charly"}}},
 	}, spec.CandyView{})
+	if step := deploykit.CompileLocalPkgStep(l, img, deploykit.HostContext{MachineVenue: true, Distro: "arch"}); step != nil {
+		t.Errorf("outside a check instance the repository installs charly, got %#v", step)
+	}
 	step := deploykit.CompileLocalPkgStep(l, img, hostCtx)
 	if step == nil {
-		t.Fatal("compileLocalPkgStep returned nil for a candy with a packaging section")
+		t.Fatal("compileLocalPkgStep returned nil for a check instance's charly candy")
 	}
 	pkg, ok := step.(*spec.LocalPkgInstallStep)
 	if !ok {
 		t.Fatalf("compileLocalPkgStep returned %T, want *LocalPkgInstallStep", step)
 	}
-	if pkg.PackageName != "charly" || pkg.CandyName != "charly" || pkg.CandyDir != "/layers/charly" {
+	if pkg.PackageName != "charly" || pkg.CandyName != "charly" || pkg.CandyDir != "/charly/packaging" {
 		t.Errorf("step fields = %+v", pkg)
 	}
 	// Format + LocalPkg config resolved from the distro's pac format (config-driven).
@@ -103,14 +114,14 @@ func TestCompileLocalPkgStep(t *testing.T) {
 // (instead of curling a /usr/local/bin/charly that shadows /usr/bin/charly).
 func TestBuildDeployPlanLocalPkgOrdering(t *testing.T) {
 	l := testCandy("charly", spec.CandyModel{
-		Packaging: &spec.Packaging{Name: "charly"},
+		TagSections: map[string]spec.TagPkgConfig{"pac": {Package: []string{"charly"}}},
 		Plan: []spec.Step{
 			{Run: "build", Op: spec.Op{Plugin: "command", PluginInput: map[string]any{"command": "echo install charly"}, RunAs: "root"}},
 		},
 	}, spec.CandyView{})
 	img := &buildkit.ResolvedBox{ResolvedBox: spec.ResolvedBox{Name: "host-adhoc", Home: "/root", User: "root", Pkg: "pac"}, DistroDef: testPacDistroDef()}
 	ctx, ex := testConstructStepExecutor()
-	plan, err := deploykit.BuildDeployPlan(ctx, ex, l, img, deploykit.HostContext{MachineVenue: true, Distro: "arch"})
+	plan, err := deploykit.BuildDeployPlan(ctx, ex, l, img, deploykit.HostContext{MachineVenue: true, Distro: "arch", DevPackaging: testPackagingNode()})
 	if err != nil {
 		t.Fatalf("BuildDeployPlan: %v", err)
 	}

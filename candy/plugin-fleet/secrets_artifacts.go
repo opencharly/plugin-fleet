@@ -17,7 +17,7 @@ import (
 // charly/deploy_add_shared.go (prepareCandySecrets / retrieveArtifactsAndK3s / K3sPostProvision),
 // wrapping handleDeployApply's substrate dispatch (deploy_target.go). #55 K4 collapsed the two host
 // seams ("deploy-candy-secrets" / "deploy-artifacts-retrieve") entirely: the candy set comes from the
-// resolved-project envelope command:deploy ALREADY fetched (candiesForPlans → envelopeCandyModels +
+// resolved-project envelope command:deploy ALREADY fetched (candiesForPlans → deploykit.EnvelopeCandyModels +
 // deploykit.SelectCandiesForPlans, no host scan), secret resolution runs plugin-side via the shared
 // deploykit.CredentialAccessViaExecutor (verb:credential), and artifact retrieval runs plugin-side via
 // deploykit.RetrieveCandyArtifacts. The DECISION of what to do with the results — inject secrets into
@@ -26,7 +26,7 @@ import (
 // instead of the former core resolveKubePlugin/connectPluginByWord/InvokeWithExecutor registry dance.
 
 // candiesForPlans resolves the candies backing plans PLUGIN-SIDE from the resolved-project envelope
-// (envelopeCandyModels) + the shared deploykit.SelectCandiesForPlans pick. #55 K4: no host scan, no
+// (deploykit.EnvelopeCandyModels) + the shared deploykit.SelectCandiesForPlans pick. #55 K4: no host scan, no
 // "deploy-candy-secrets" seam. The envelope is fetched WITH the plans' add_candy refs
 // (deploykit.PlanAddCandyRefs, the same refs the compile widened its own envelope with), so a REMOTE
 // add_candy outside the project closure is in it; a candy still missing is an error, never a silent
@@ -36,7 +36,7 @@ func candiesForPlans(dir string, plans []*deploykit.InstallPlan) ([]spec.CandyRe
 	if err != nil {
 		return nil, err
 	}
-	return deploykit.SelectCandiesForPlans(plans, envelopeCandyModels(rp))
+	return deploykit.SelectCandiesForPlans(plans, deploykit.EnvelopeCandyModels(rp))
 }
 
 // injectCandySecrets resolves the candies backing plans + their secret_requires:/secret_accepts: env

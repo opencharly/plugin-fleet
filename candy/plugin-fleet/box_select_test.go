@@ -21,7 +21,7 @@ import (
 //	    the exact base-equivalence the deleted host-side buildkit.ResolveBox(refStr) relied on, now
 //	    proven against the envelope directly.
 //	(2) ORDER parity — the overlay candy's topo order is exactly ResolveCandyOrder over the SAME
-//	    envelopeCandyModels the CANDY/BOX-REF shapes use (the deleted host scanCandiesForRef +
+//	    deploykit.EnvelopeCandyModels the CANDY/BOX-REF shapes use (the deleted host scanCandiesForRef +
 //	    ResolveCandyOrder([candyKey], layers) equivalent).
 //	(3) error surfaces — a missing base box / missing overlay candy is a loud error, never a silent
 //	    empty compile (the K1-alpha "candy not in resolved-project envelope" failure class).
@@ -66,8 +66,8 @@ func TestResolveAddCandyOnBoxSelection_ComposesProvenResolvers(t *testing.T) {
 		t.Fatalf("BASE parity break: ADD-CANDY-ON-BOX base image differs from the BOX-REF shape's base for the same box\n add=%+v\n box=%+v", addImg, boxImg)
 	}
 
-	// (2) ORDER parity: the overlay order == ResolveCandyOrder over the SAME envelopeCandyModels.
-	wantOrder, err := deploykit.ResolveCandyOrder([]string{"overlay"}, envelopeCandyModels(rp), nil)
+	// (2) ORDER parity: the overlay order == ResolveCandyOrder over the SAME deploykit.EnvelopeCandyModels.
+	wantOrder, err := deploykit.ResolveCandyOrder([]string{"overlay"}, deploykit.EnvelopeCandyModels(rp), nil)
 	if err != nil {
 		t.Fatalf("ResolveCandyOrder(overlay): %v", err)
 	}

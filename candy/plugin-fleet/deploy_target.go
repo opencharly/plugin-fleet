@@ -222,6 +222,14 @@ func resolveRootExecutor(req spec.DeployTargetDispatchRequest) (deploykit.Deploy
 // dispatch, recordDeploy, recordVenueLedger. --verify (verifyLocalDeployScope, verify_local.go)
 // runs HERE too now (#55 W3 B3), AFTER the artifact retrieval/register dispatch below — mirroring
 // the former core Add()'s exact ordering (verify ran after the whole dispatch returned).
+// substrateVenue is the venue descriptor a substrate's OpExecute receives: the deploy's name, its
+// merged node env, and its own options — the substrate's walk runs every host step under them
+// (kit.WalkOpts.Emit). Without them a check bed's VM ran its LocalPkgInstall step as a production
+// deploy and installed the published package.
+func substrateVenue(req spec.DeployTargetDispatchRequest, opts spec.LifecycleOpts) spec.DeployVenue {
+	return spec.DeployVenue{DeployName: req.Name, Env: deploykit.BuildArtifactEnv(nil, req.Node), Opts: &opts}
+}
+
 func handleDeployApply(ctx context.Context, exec *sdk.Executor, req spec.DeployTargetDispatchRequest, isUpdate bool) (spec.DeployTargetDispatchReply, error) {
 	var reply spec.DeployTargetDispatchReply
 	// Decode directly into the wire-safe spec.LifecycleOpts (R10 bed fix, S3b) — NEVER
@@ -341,7 +349,7 @@ func handleDeployApply(ctx context.Context, exec *sdk.Executor, req spec.DeployT
 	if err != nil {
 		return reply, fmt.Errorf("deploy-dispatch %s: marshal plans: %w", req.Op, err)
 	}
-	venue := spec.DeployVenue{DeployName: req.Name, Env: deploykit.BuildArtifactEnv(nil, req.Node)}
+	venue := substrateVenue(req, opts)
 	if !dryRun && req.HasPreresolve {
 		payload, perr := preresolveSubstrate(ctx, exec, req)
 		if perr != nil {

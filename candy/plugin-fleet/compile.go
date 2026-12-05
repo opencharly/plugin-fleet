@@ -86,6 +86,26 @@ func compileDeployPlans(ctx context.Context, exec *sdk.Executor, req *pb.InvokeR
 	return &pb.InvokeReply{ResultJson: replyJSON}, nil
 }
 
+// requestHostContext decodes the request's host-computed HostContext and completes it with the
+// request's own in-process inputs: a check instance's deploy (dev_local_pkg) compiles for the
+// build under test, packaged by the envelope's charly-packaging node.
+func requestHostContext(r spec.DeployCompileRequest, rp *spec.ResolvedProject) (deploykit.HostContext, error) {
+	var hostCtx deploykit.HostContext
+	if len(r.HostContextJSON) > 0 {
+		if err := json.Unmarshal(r.HostContextJSON, &hostCtx); err != nil {
+			return hostCtx, fmt.Errorf("deploy compile: decode host context: %w", err)
+		}
+	}
+	if r.DevLocalPkg {
+		node, err := deploykit.DevPackagingNode(deploykit.EnvelopeCandyModels(rp))
+		if err != nil {
+			return hostCtx, fmt.Errorf("deploy compile: %w", err)
+		}
+		hostCtx.DevPackaging = node
+	}
+	return hostCtx, nil
+}
+
 // compilePlansForRequest is the SHARED in-proc deploy compiler (K4-C shape-2 extraction): it
 // re-hydrates the resolved-project envelope + the per-node selection, runs the builder deploy-time
 // pre-pass (FLOOR-SLIM-proper Unit-8 — see builder_preresolve.go), loops deploykit.BuildDeployPlan,
@@ -106,7 +126,13 @@ func compilePlansForRequest(ctx context.Context, exec *sdk.Executor, r spec.Depl
 	// ABSENT from rp.Boxes (the envelope's box loop skips disabled boxes by default) even though
 	// the OLD code resolved it fine. Zero cost today (zero disabled boxes exist repo-wide) —
 	// future-proofing, not a live behavior change.
-	rpPtr, err := fetchResolvedProject(r.Dir, r.ExtraCandyRefs, r.BoxRef != "" || r.BaseBoxRef != "")
+	// A check instance's envelope also holds the charly-packaging node it installs the build
+	// under test from (D-CHK-4).
+	extraRefs, err := deploykit.CheckInstanceRefs(r.ExtraCandyRefs, r.DevLocalPkg)
+	if err != nil {
+		return nil, fmt.Errorf("deploy compile: %w", err)
+	}
+	rpPtr, err := fetchResolvedProject(r.Dir, extraRefs, r.BoxRef != "" || r.BaseBoxRef != "")
 	if err != nil {
 		return nil, err
 	}
@@ -115,11 +141,9 @@ func compilePlansForRequest(ctx context.Context, exec *sdk.Executor, r spec.Depl
 	// Re-hydrate the host-computed HostContext (the MachineVenue probe + glibc + builder-image
 	// override — vmshared.DetectHostDistro is sdk-portable, so the plugin computes these in
 	// dispatchOne; the OpCompile parity path passes a pre-built one).
-	var hostCtx deploykit.HostContext
-	if len(r.HostContextJSON) > 0 {
-		if err := json.Unmarshal(r.HostContextJSON, &hostCtx); err != nil {
-			return nil, fmt.Errorf("deploy compile: decode host context: %w", err)
-		}
+	hostCtx, err := requestHostContext(r, &rp)
+	if err != nil {
+		return nil, err
 	}
 
 	// Resolve the MachineVenue active init system plugin-side off the envelope's rp.Init (K4-C
