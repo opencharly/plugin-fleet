@@ -212,6 +212,14 @@ func resolveRootExecutor(req spec.DeployTargetDispatchRequest) (deploykit.Deploy
 
 // --- Add / Update — the shared "apply" body -------------------------------------------------
 
+// substrateVenue is the venue descriptor a substrate's OpExecute receives: the deploy's name, its
+// merged node env, and its own options — the substrate's walk runs every host step under them
+// (kit.WalkOpts.Emit), so a check bed's VM runs its LocalPkgInstall step as the bed's deploy and
+// installs the build under test.
+func substrateVenue(req spec.DeployTargetDispatchRequest, opts spec.LifecycleOpts) spec.DeployVenue {
+	return spec.DeployVenue{DeployName: req.Name, Env: deploykit.BuildArtifactEnv(nil, req.Node), Opts: &opts}
+}
+
 // handleDeployApply is the substrate-generic core of Add/Update (mirrors the former core-resident
 // deploy target's apply body + substrate lifecycle proxy's PrepareVenue). Secret injection,
 // artifact retrieval, and the k3s-post-provision register-hint dispatch run HERE too now (Cone A
@@ -222,14 +230,6 @@ func resolveRootExecutor(req spec.DeployTargetDispatchRequest) (deploykit.Deploy
 // dispatch, recordDeploy, recordVenueLedger. --verify (verifyLocalDeployScope, verify_local.go)
 // runs HERE too now (#55 W3 B3), AFTER the artifact retrieval/register dispatch below — mirroring
 // the former core Add()'s exact ordering (verify ran after the whole dispatch returned).
-// substrateVenue is the venue descriptor a substrate's OpExecute receives: the deploy's name, its
-// merged node env, and its own options — the substrate's walk runs every host step under them
-// (kit.WalkOpts.Emit), so a check bed's VM runs its LocalPkgInstall step as the bed's deploy and
-// installs the build under test.
-func substrateVenue(req spec.DeployTargetDispatchRequest, opts spec.LifecycleOpts) spec.DeployVenue {
-	return spec.DeployVenue{DeployName: req.Name, Env: deploykit.BuildArtifactEnv(nil, req.Node), Opts: &opts}
-}
-
 func handleDeployApply(ctx context.Context, exec *sdk.Executor, req spec.DeployTargetDispatchRequest, isUpdate bool) (spec.DeployTargetDispatchReply, error) {
 	var reply spec.DeployTargetDispatchReply
 	// Decode directly into the wire-safe spec.LifecycleOpts (R10 bed fix, S3b) — NEVER
