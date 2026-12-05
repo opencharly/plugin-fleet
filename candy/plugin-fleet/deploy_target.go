@@ -224,8 +224,8 @@ func resolveRootExecutor(req spec.DeployTargetDispatchRequest) (deploykit.Deploy
 // the former core Add()'s exact ordering (verify ran after the whole dispatch returned).
 // substrateVenue is the venue descriptor a substrate's OpExecute receives: the deploy's name, its
 // merged node env, and its own options — the substrate's walk runs every host step under them
-// (kit.WalkOpts.Emit). Without them a check bed's VM ran its LocalPkgInstall step as a production
-// deploy and installed the published package.
+// (kit.WalkOpts.Emit), so a check bed's VM runs its LocalPkgInstall step as the bed's deploy and
+// installs the build under test.
 func substrateVenue(req spec.DeployTargetDispatchRequest, opts spec.LifecycleOpts) spec.DeployVenue {
 	return spec.DeployVenue{DeployName: req.Name, Env: deploykit.BuildArtifactEnv(nil, req.Node), Opts: &opts}
 }
