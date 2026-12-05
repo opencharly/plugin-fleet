@@ -212,6 +212,14 @@ func resolveRootExecutor(req spec.DeployTargetDispatchRequest) (deploykit.Deploy
 
 // --- Add / Update — the shared "apply" body -------------------------------------------------
 
+// substrateVenue is the venue descriptor a substrate's OpExecute receives: the deploy's name, its
+// merged node env, and its own options — the substrate's walk runs every host step under them
+// (kit.WalkOpts.Emit), so a check bed's VM runs its LocalPkgInstall step as the bed's deploy and
+// installs the build under test.
+func substrateVenue(req spec.DeployTargetDispatchRequest, opts spec.LifecycleOpts) spec.DeployVenue {
+	return spec.DeployVenue{DeployName: req.Name, Env: deploykit.BuildArtifactEnv(nil, req.Node), Opts: &opts}
+}
+
 // handleDeployApply is the substrate-generic core of Add/Update (mirrors the former core-resident
 // deploy target's apply body + substrate lifecycle proxy's PrepareVenue). Secret injection,
 // artifact retrieval, and the k3s-post-provision register-hint dispatch run HERE too now (Cone A
@@ -341,7 +349,7 @@ func handleDeployApply(ctx context.Context, exec *sdk.Executor, req spec.DeployT
 	if err != nil {
 		return reply, fmt.Errorf("deploy-dispatch %s: marshal plans: %w", req.Op, err)
 	}
-	venue := spec.DeployVenue{DeployName: req.Name, Env: deploykit.BuildArtifactEnv(nil, req.Node)}
+	venue := substrateVenue(req, opts)
 	if !dryRun && req.HasPreresolve {
 		payload, perr := preresolveSubstrate(ctx, exec, req)
 		if perr != nil {

@@ -35,28 +35,6 @@ import (
 //     DetectHostGlibc — already sdk-portable (charly core references vmshared.DetectHostDistro
 //     directly now — no charly-core alias).
 
-// envelopeCandyModels re-hydrates every candy in the envelope into the map[string]spec.CandyReader
-// deploykit.ResolveCandyOrder wants (rp.Candies/rp.CandyModels is nil-free BY CONSTRUCTION —
-// sdk/loaderkit's ProjectResolvedProject (the shared assembler candy/plugin-build's
-// resolveBuildEngine and the host's own test-only reproduction both call into) skips a nil
-// host-scan entry before it ever enters the envelope, `if c == nil { continue }` — so this map
-// matches the OLD host scan's "layers[name] != nil" filtered view exactly, without a separate
-// filter step here).
-// Shared (R3) by the CANDY shape (resolveCandySelection) and the BOX-REF shape
-// (resolveBoxSelection) — both need the FULL candy map, not just their own final order, since
-// deploykit.ResolveCandyOrder needs the whole graph to expand composition + transitive deps.
-func envelopeCandyModels(rp *spec.ResolvedProject) map[string]spec.CandyReader {
-	candyModels := make(map[string]spec.CandyReader, len(rp.CandyModels))
-	for name, cm := range rp.CandyModels {
-		cv, ok := rp.Candies[name]
-		if !ok {
-			continue
-		}
-		candyModels[name] = deploykit.NewSpecCandyModel(cm, cv)
-	}
-	return candyModels
-}
-
 // resolveCandySelection computes the topo-sorted candy order for a standalone candy
 // deploy (req.CandyRef) from the already-fetched envelope, and the synthetic
 // *buildkit.ResolvedBox to compile it against (vm-tuned when req.VmEntity resolves
@@ -67,7 +45,7 @@ func envelopeCandyModels(rp *spec.ResolvedProject) map[string]spec.CandyReader {
 // *spec.DistroConfig/LoadUnified.
 func resolveCandySelection(ctx context.Context, exec *sdk.Executor, rp *spec.ResolvedProject, req spec.DeployCompileRequest) ([]string, *buildkit.ResolvedBox, error) {
 	candyKey := deploykit.BareRef(req.CandyRef)
-	candyModels := envelopeCandyModels(rp)
+	candyModels := deploykit.EnvelopeCandyModels(rp)
 	if _, ok := candyModels[candyKey]; !ok {
 		return nil, nil, fmt.Errorf("candy %q not in resolved-project envelope", req.CandyRef)
 	}
@@ -263,15 +241,11 @@ func buildVmSyntheticBox(vmSpec *spec.ResolvedVm, distro map[string]*spec.Resolv
 	// error that was already rejected upstream — not a case to guess at.
 	distroKey := vmSpec.Source.Distro
 	distroCfg := &spec.DistroConfig{Distro: distro}
-	if distroKey != "" {
-		if def := distroCfg.ResolveDistro([]string{distroKey}); def != nil {
-			img.Distro = distroCfg.ExpandPackageInheritance(spec.DistroTagChain(distroKey, def.Version))
-			if pf := def.PrimaryFormat(); pf != "" {
-				img.Pkg = pf
-				img.BuildFormats = []string{pf}
-			}
-		} else {
-			img.Distro = []string{distroKey}
+	img.Distro = deploykit.VmDistroTags(distroKey, distro)
+	if def := distroCfg.ResolveDistro([]string{distroKey}); distroKey != "" && def != nil {
+		if pf := def.PrimaryFormat(); pf != "" {
+			img.Pkg = pf
+			img.BuildFormats = []string{pf}
 		}
 	}
 	img.DistroConfig = distroCfg
