@@ -39,9 +39,6 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-// calver is the plugin's advertised version; kept in lockstep with candy/plugin-fleet/charly.yml.
-const calver = "2026.193.1200"
-
 // NewProvider returns the deploy provider (command:deploy Invoke surface).
 func NewProvider() pb.ProviderServer { return &provider{} }
 
@@ -52,7 +49,7 @@ func NewProvider() pb.ProviderServer { return &provider{} }
 // command:deploy is COMPILED-IN and dispatched IN-PROC via Invoke(OpRun) (runDeployCommand,
 // command.go); its grammar is prescanned into the CLI from plugin.providers.
 func NewMeta() pb.PluginMetaServer {
-	return sdk.NewMeta(calver,
+	return sdk.NewMeta(
 		[]sdk.ProvidedCapability{{Class: "command", Word: "deploy"}},
 		schemaFS)
 }
