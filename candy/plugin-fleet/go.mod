@@ -3,7 +3,7 @@ module github.com/opencharly/plugin-fleet/candy/plugin-fleet
 go 1.26.8
 
 require (
-	github.com/opencharly/sdk v0.2026341.1038
+	github.com/opencharly/sdk v0.2026341.1353
 	gopkg.in/yaml.v3 v3.0.1
 )
 
