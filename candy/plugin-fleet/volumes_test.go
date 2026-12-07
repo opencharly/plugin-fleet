@@ -22,7 +22,7 @@ func TestCollectImageVolumesSimple(t *testing.T) {
 	layers := map[string]spec.CandyReader{
 		"svc": testCandy("svc",
 			spec.CandyModel{Plan: []spec.Step{{Run: "build", Op: cmdOp("true")}}},
-			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Name: "data", Path: "~/.myapp"}}, "volumes")},
+			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Path: "~/.myapp"}}, "mounts")},
 		),
 	}
 
@@ -49,11 +49,11 @@ func TestCollectImageVolumesChain(t *testing.T) {
 	layers := map[string]spec.CandyReader{
 		"store": testCandy("store",
 			spec.CandyModel{Plan: []spec.Step{{Run: "build", Op: cmdOp("true")}}},
-			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"models": {Name: "models", Path: "~/.models"}}, "volumes")},
+			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"models": {Path: "~/.models"}}, "mounts")},
 		),
 		"app": testCandy("app",
 			spec.CandyModel{Plan: []spec.Step{{Run: "build", Op: cmdOp("true")}}},
-			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Name: "data", Path: "~/.app"}}, "volumes")},
+			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Path: "~/.app"}}, "mounts")},
 		),
 	}
 
@@ -82,11 +82,11 @@ func TestCollectImageVolumesDedup(t *testing.T) {
 	layers := map[string]spec.CandyReader{
 		"store": testCandy("store",
 			spec.CandyModel{Plan: []spec.Step{{Run: "build", Op: cmdOp("true")}}},
-			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Name: "data", Path: "~/.base-data"}}, "volumes")},
+			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Path: "~/.base-data"}}, "mounts")},
 		),
 		"override": testCandy("override",
 			spec.CandyModel{Plan: []spec.Step{{Run: "build", Op: cmdOp("true")}}},
-			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Name: "data", Path: "~/.child-data"}}, "volumes")},
+			spec.CandyView{Volumes: rawbody.Encode(map[string]vmshared.MountYAML{"data": {Path: "~/.child-data"}}, "mounts")},
 		),
 	}
 
