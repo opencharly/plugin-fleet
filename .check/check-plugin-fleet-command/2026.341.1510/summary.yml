@@ -1,0 +1,56 @@
+bed: check-plugin-fleet-command
+calver: 2026.341.1510
+driver: /home/atrawog/coder/c02/opencharly/.worktrees/hygiene-p6/charly-dev/bin/charly
+driver_version: 2026.341.1149
+driver_size: 58395725
+driver_mtime: 2026-12-07T14:47:28Z
+runner_stderr: runner.stderr.log
+steps:
+  - name: deploy-add
+    duration_seconds: 3
+    ok: true
+    status: PASS
+    skipped: 0
+  - name: bring-up-members
+    duration_seconds: 0
+    ok: true
+    status: PASS
+    skipped: 0
+  - name: check-live
+    duration_seconds: 5
+    ok: true
+    status: PASS
+    skipped: 0
+    checks:
+      - id: fleet-command-deploy
+        status: PASS
+        text: "the deploy command plugin serves its CLI grammar in the binary under test"
+        reason: exit=0
+  - name: update
+    duration_seconds: 4
+    ok: true
+    status: PASS
+    skipped: 0
+  - name: cleanup
+    duration_seconds: 4
+    ok: true
+    status: PASS
+    skipped: 0
+  - name: cleanup-members
+    duration_seconds: 0
+    ok: true
+    status: PASS
+    skipped: 0
+total_seconds: 16
+diagnostics:
+  errors: 0
+  warnings: 0
+  advisories: 0
+  allowlisted: 0
+  errors_fatal: true
+  warnings_fatal: false
+  advisories_fatal: false
+  cache_ratio: not-applicable-no-build-steps
+skipped_checks: 0
+ok: true
+status: PASS

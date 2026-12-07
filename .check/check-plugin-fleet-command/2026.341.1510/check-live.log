@@ -1,0 +1,7 @@
+Resolved @github.com/opencharly/plugin-vm -> main (default branch)
+charly: fetching git metadata for 1 repo(s) (first run — may take a moment)...
+charly: git metadata cached (1 repo(s)).
+Local deploy: check-plugin-fleet-command [host (local)]
+  PASS  check the deploy command plugin serves its CLI grammar in the binary under test  [fleet-command-deploy]  exit=0
+
+1 step: 1 passed, 0 failed, 0 skipped

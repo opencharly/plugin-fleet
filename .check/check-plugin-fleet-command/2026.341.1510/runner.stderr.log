@@ -1,0 +1,16 @@
+Resolved @github.com/opencharly/plugin-deploy-local -> main (default branch)
+charly: fetching git metadata for 1 repo(s) (first run — may take a moment)...
+charly: git metadata cached (1 repo(s)).
+plugin github.com/opencharly/plugin-deploy-local/candy/plugin-deploy-local: served from /home/atrawog/.cache/charly/plugin-build/views/plugin-deploy-local-a3e104dbfa80c0fe (build sha256:abf652ea79a87e4be8ad89731bc89d19451a8a28e48eb61e40cc6cd2e0eb156b); source /home/atrawog/.cache/charly/repos/github.com/opencharly/plugin-deploy-local@main.view.5d344b7738894960/candy/plugin-deploy-local
+charly check run check-plugin-fleet-command: [deploy-add] START (charly deploy add; log: .check/check-plugin-fleet-command/2026.341.1510/deploy-add.log)
+charly check run check-plugin-fleet-command: [deploy-add] PASS after 3.331s (log: .check/check-plugin-fleet-command/2026.341.1510/deploy-add.log)
+charly check run check-plugin-fleet-command: [bring-up-members] START
+charly check run check-plugin-fleet-command: [bring-up-members] PASS after 4ms
+charly check run check-plugin-fleet-command: [check-live] START (charly check live; log: .check/check-plugin-fleet-command/2026.341.1510/check-live.log)
+charly check run check-plugin-fleet-command: [check-live] PASS after 4.711s (log: .check/check-plugin-fleet-command/2026.341.1510/check-live.log)
+charly check run check-plugin-fleet-command: [update] START (charly update; log: .check/check-plugin-fleet-command/2026.341.1510/update.log)
+charly check run check-plugin-fleet-command: [update] PASS after 4.133s (log: .check/check-plugin-fleet-command/2026.341.1510/update.log)
+charly check run check-plugin-fleet-command: [cleanup] START (charly deploy del; log: .check/check-plugin-fleet-command/2026.341.1510/cleanup.log)
+charly check run check-plugin-fleet-command: [cleanup] PASS after 3.611s (log: .check/check-plugin-fleet-command/2026.341.1510/cleanup.log)
+charly check run check-plugin-fleet-command: [cleanup-members] START
+charly check run check-plugin-fleet-command: [cleanup-members] PASS after 0s
