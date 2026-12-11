@@ -187,7 +187,7 @@ func (c *DeployAddCmd) dispatchOne(path string, node *spec.DeployNode, ancestorP
 	// the two agree — the one signal that decides whether a namespace qualification may be applied
 	// to it (opencharly/opencharly#1316).
 	refFromImage := node != nil && node.Image != "" && refStr == node.Image
-	plans, base, candySet, err := c.compileNodePlans(target, refStr, tag, path, addCandies, vmEntity, opts.BuilderImageOverride, refFromImage)
+	plans, base, candySet, boxName, err := c.compileNodePlans(target, refStr, tag, path, addCandies, vmEntity, opts.BuilderImageOverride, refFromImage)
 	if err != nil {
 		return err
 	}
@@ -238,6 +238,11 @@ func (c *DeployAddCmd) dispatchOne(path string, node *spec.DeployNode, ancestorP
 		deployName = path
 	}
 
+	// The operator's positional ref and --disposable are about the deployment they named; the
+	// nodes walked beneath it keep their own image and inherit its classification (D-DEP-3).
+	named := deployName == c.Name
+	effectiveNode = venueNode(effectiveNode, target, boxName, named && c.Ref != "")
+
 	req := spec.DeployResolveTargetAddRequest{
 		Path:             path,
 		DeployName:       deployName,
@@ -262,21 +267,33 @@ func (c *DeployAddCmd) dispatchOne(path string, node *spec.DeployNode, ancestorP
 		return err
 	}
 	// Persist only AFTER a successful dispatch: the substrate creates the deploy
-	// entry, and a fabricated pod entry (no `image:`) would fail the next load
-	// (selectors.go).
+	// entry, and a fabricated pod entry (no `image:`) would fail the next load.
+	// The carry runs first: it may seed the pod entry the selector flags then patch.
+	disposable := disposableFor(effectiveNode, named && c.Disposable)
+	if err := persistDeployNodeCarry(cmdCtx, deployName, effectiveNode, disposable); err != nil {
+		return fmt.Errorf("deploy add: persisting the node's security and disposable: %w", err)
+	}
 	if err := persistDeploySelectors(deployName, flags); err != nil {
 		return fmt.Errorf("deploy add: persisting selector flags: %w", err)
 	}
-	// Carry the node's AUTHORED security block into the per-host entry (opencharly/plugin-fleet#42).
-	// `charly config` merges that entry onto the image labels and unions the auto-detected devices
-	// into it, so the emitted quadlet carries `AddCapability=`/`SecurityOpt=`/`CgroupNS=` the tree
-	// declared. Without this seed the authored block is dropped entirely and the container runs
-	// with a narrower boundary than its tree declares. A node with no `security:` is a no-op, so
-	// the detection-only path is byte-identical.
-	if err := persistDeployNodeSecurity(cmdCtx, deployName, effectiveNode); err != nil {
-		return fmt.Errorf("deploy add: persisting authored security: %w", err)
-	}
 	return nil
+}
+
+// venueNode returns the node the substrate receives, carrying as `image:` the box the ref
+// resolved to — for a ref-based deploy (no node, or a node without an image), and whenever the
+// operator's positional ref overrides the node's image. The substrate prepares its venue from this
+// field and otherwise falls back to the deploy NAME, which is not a box. It copies; the walked tree
+// node is never mutated.
+func venueNode(node *spec.DeployNode, target, boxName string, refGiven bool) *spec.DeployNode {
+	if boxName == "" || (node != nil && node.Image != "" && !refGiven) {
+		return node
+	}
+	out := spec.DeployNode{Target: target}
+	if node != nil {
+		out = *node
+	}
+	out.Image = boxName
+	return &out
 }
 
 // ledgerLockHeldEnv is the lock-INHERITANCE marker. An ancestor `deploy del <root>`

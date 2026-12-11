@@ -1,13 +1,13 @@
 package deploy
 
-// deploy_node_security_test.go — the persist-path witness for opencharly/plugin-fleet#42:
+// deploy_node_carry_test.go — the persist-path witness for opencharly/plugin-fleet#42:
 // `charly deploy add` must CARRY a deploy node's authored `security:` block into the per-host
 // entry, merging, never replacing, so `charly config`'s existing MergeDeployOntoMetadata →
 // quadlet path emits `AddCapability=`/`SecurityOpt=`/`CgroupNS=`.
 //
 // These tests drive the REAL mutation (applyAuthoredSecurity) through the REAL locked cycle
 // (deploykit.MutateDeployConfig) and the REAL sdk save/read — the same ones the walk
-// (walk.go dispatchOne → persistDeployNodeSecurity) uses. Only the reader/marshal are the
+// (walk.go dispatchOne → persistDeployNodeCarry) uses. Only the reader/marshal are the
 // test-scoped node-form ones (bedTestLoadDeployConfig / bedTestMarshalNode), because the
 // production reader is the loader-backed reverse-channel read a standalone plugin test cannot
 // construct — the identical precedent bed_persist_writer_test.go establishes.

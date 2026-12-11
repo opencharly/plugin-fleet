@@ -84,6 +84,8 @@ Disambiguation: a ref containing `/candy/` resolves to a candy; `/box/` to a box
 
 When `<ref>` is omitted, the ref falls back to the deploy's `image:` field (or the deploy key itself if no explicit image is declared).
 
+The box a pod deploy runs is the box `<ref>` resolves to, whatever the deploy is named: `charly deploy add openwebui-lab openwebui` and the instance form `openwebui/pinbed openwebui` both run `openwebui`. A positional `<ref>` takes precedence over the node's `image:` for the deployment named on the command line.
+
 ### `charly deploy add` flags
 
 **Universal:**
@@ -93,6 +95,7 @@ When `<ref>` is omitted, the ref falls back to the deploy's `image:` field (or t
 - `--pull` — force re-fetch of remote refs / image pull
 - `--verify` — run layer `check:` post-deploy
 - `--add-candy <ref>` — repeatable; extra layer(s) applied on top (all 4 ref forms)
+- `--disposable` — mark the named deployment `disposable: true` on its per-host entry; a node's own `disposable:` is recorded the same way. The deployments nested in it inherit it. The command fails when the flag has no entry to be recorded on (a nested name, or a non-pod deploy that creates no entry).
 
 **Per-deploy selector overrides** — the deploy-entity level of the resolution chain
 `flag > deploy entity > env > settings file > built-in default`. Each value is validated
