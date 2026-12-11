@@ -53,7 +53,10 @@ import (
 // candy/plugin-status/nested_tree.go, candy/plugin-substrate/status_flat.go, this one); the C2
 // helper is now the ONE shared implementation all four call. Returns (nil, nil) on an
 // absent/empty overlay, matching deploykit.LoadDeployConfig's own contract.
-func loadDeployConfig() (*deploykit.DeployConfig, error) {
+//
+// Held as a var so a test can drive the walk's post-dispatch persist without a live loader — the
+// same seam idiom plugin-deploy-pod's projectConnect uses.
+var loadDeployConfig = func() (*deploykit.DeployConfig, error) {
 	return loaderkit.LoadHostDeployConfigViaExecutor(cmdCtx, cmdExec)
 }
 

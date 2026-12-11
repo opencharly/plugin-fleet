@@ -25,10 +25,11 @@ import (
 // classified target — the port of the former host deployAddCmd.compileNodePlans. Target-only deploys
 // (local + every EXTERNAL substrate) don't compile a primary image plan — everything comes from
 // add_candy. For pod/kubernetes targets the add_candy compiles against the BASE IMAGE's context rather than
-// the operator host's. Returns the plans, the base identity, and the candy set (both for the
-// deployID stamp). Ref classification resolves off the resolved-project envelope (rp.Boxes/
+// the operator host's. Returns the plans, the base identity and the candy set (both for the
+// deployID stamp), and the box the primary ref resolved to ("" when it resolved to no local box),
+// which is the box the substrate prepares the venue from (venueNode). Ref classification resolves off the resolved-project envelope (rp.Boxes/
 // rp.Candies) via resolveDeployRef (deploy_ref.go).
-func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCandies []string, vmEntity, builderImageOverride string, refFromImage bool) ([]*spec.InstallPlan, string, []string, error) {
+func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCandies []string, vmEntity, builderImageOverride string, refFromImage bool) ([]*spec.InstallPlan, string, []string, string, error) {
 	dir := c.dir
 	var plans []*spec.InstallPlan
 	var base string
@@ -44,7 +45,7 @@ func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCan
 	}
 	hostCtxJSON, err := json.Marshal(hostCtx)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("compile: marshal host context: %w", err)
+		return nil, "", nil, "", fmt.Errorf("compile: marshal host context: %w", err)
 	}
 
 	// The BASE envelope for ref classification only (no ExtraCandyRefs; IncludeDisabled=true to
@@ -52,7 +53,7 @@ func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCan
 	// enabled). Each shape's own compile re-fetches with its own ExtraCandyRefs (compile.go).
 	classifyRP, err := fetchResolvedProject(dir, nil, true)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, "", nil, "", err
 	}
 
 	// A ref taken from the node's authored `image:` is a SHORT name for a box inside the entity's
@@ -64,7 +65,7 @@ func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCan
 
 	ref, targetOnly, routeErr := routeTargetRef(classifyRP, target, refStr, dir, c.externalSubstrates, c.externalSubstratesErr)
 	if routeErr != nil {
-		return nil, "", nil, routeErr
+		return nil, "", nil, "", routeErr
 	}
 	if targetOnly {
 		// Target-only deploys (local + every EXTERNAL deploy substrate, incl. the now-externalized
@@ -77,7 +78,7 @@ func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCan
 	} else {
 		plans, base, candySet, err = c.compileRefSelection(ref, hostCtxJSON, tag, vmEntity, dir)
 		if err != nil {
-			return nil, "", nil, err
+			return nil, "", nil, "", err
 		}
 	}
 
@@ -93,7 +94,7 @@ func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCan
 	for _, al := range addCandies {
 		alRef, alErr := resolveDeployRefAsCandy(classifyRP, al, dir)
 		if alErr != nil {
-			return nil, "", nil, fmt.Errorf("resolving --add-candy %q: %w", al, alErr)
+			return nil, "", nil, "", fmt.Errorf("resolving --add-candy %q: %w", al, alErr)
 		}
 		var alPlans []*spec.InstallPlan
 		if primaryBoxName != "" {
@@ -102,11 +103,11 @@ func (c *DeployAddCmd) compileNodePlans(target, refStr, tag, path string, addCan
 			alPlans, _, _, err = c.compileRefSelection(alRef, hostCtxJSON, tag, vmEntity, dir)
 		}
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("compiling --add-candy %q: %w", al, err)
+			return nil, "", nil, "", fmt.Errorf("compiling --add-candy %q: %w", al, err)
 		}
 		plans = mergeAddCandyPlans(plans, alPlans, al)
 	}
-	return plans, base, candySet, nil
+	return plans, base, candySet, primaryBoxName, nil
 }
 
 // mergeAddCandyPlans folds one add_candy entry's compiled plans into the deploy's plan set, so every
