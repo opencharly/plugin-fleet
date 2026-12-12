@@ -695,12 +695,11 @@ func recordVenueLedger(exec deploykit.DeployExecutor, plans []*deploykit.Install
 // --- Del ---------------------------------------------------------------------------------
 
 // handleDeployDel tears a deploy down. A deploy a `deploy add` recorded has its RECORDED ReverseOps
-// replayed (mirrors the former core-resident deploy target's Del exactly): read the ledger record,
-// resolve the teardown executor + reverse runner (a lifecycle substrate supplies the guest/venue
-// executor via VenueExecutor so the ops replay IN the guest), replay via
-// deploykit.TeardownHostDeploy, then the substrate's PostTeardown host-side cleanup. A deploy with
-// no record (an entry that was imported or authored and never added) has nothing to replay and
-// takes only the cleanup (deleteUnrecordedDeploy).
+// replayed: read the ledger record, resolve the teardown executor + reverse runner (a lifecycle
+// substrate supplies the guest/venue executor via VenueExecutor so the ops replay IN the guest),
+// replay via deploykit.TeardownHostDeploy, then the substrate's PostTeardown host-side cleanup. A
+// deploy with no record (an entry that is imported or authored and has not been added) has nothing
+// to replay and takes only the cleanup (deleteUnrecordedDeploy).
 func handleDeployDel(ctx context.Context, exec *sdk.Executor, req spec.DeployTargetDispatchRequest) (spec.DeployTargetDispatchReply, error) {
 	var reply spec.DeployTargetDispatchReply
 	var opts spec.DeployTargetDelOpts
@@ -801,12 +800,6 @@ func postTeardownDeploy(ctx context.Context, exec *sdk.Executor, req spec.Deploy
 	if err != nil {
 		return fmt.Errorf("deploy-dispatch del: post-teardown: %w", err)
 	}
-	// Remove the post-teardown reply's deploy-entry keys from charly.yml PLUGIN-SIDE via
-	// deploykit.RemoveVmDeployEntry directly (#55 coneC-dsh β2 config-PERSIST shed — the former
-	// "config-persist" HostBuild seam is deleted; the plugin reuses its OWN deployMarshalNode +
-	// loadDeployConfig, and the lock is deploykit.MutateDeployConfig's — the SAME locked
-	// read-modify-write cycle every overlay writer shares, R3 — the deploy-state WRITE pattern
-	// this package already uses for SaveDeployState).
 	if len(ptJSON) == 0 {
 		return nil
 	}
@@ -814,6 +807,10 @@ func postTeardownDeploy(ctx context.Context, exec *sdk.Executor, req spec.Deploy
 	if err := json.Unmarshal(ptJSON, &ptReply); err != nil {
 		return fmt.Errorf("deploy-dispatch del: decode post-teardown reply: %w", err)
 	}
+	// Remove the post-teardown reply's deploy-entry keys from charly.yml plugin-side via
+	// deploykit.RemoveVmDeployEntry, with this plugin's own deployMarshalNode and loadDeployConfig;
+	// the lock is deploykit.MutateDeployConfig's, the locked read-modify-write cycle every overlay
+	// writer shares.
 	for _, key := range ptReply.RemoveEntries {
 		if err := deploykit.RemoveVmDeployEntry(key, saveDeployConfig, loadDeployConfig, cmdCtx); err != nil {
 			fmt.Printf("warning: deploy-dispatch del: removing charly.yml entry %q: %v\n", key, err)
