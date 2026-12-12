@@ -46,8 +46,10 @@ func resolveTreeViaLoader(path string, addCandy []string) (map[string]spec.Deplo
 		projectDC = deploykit.ProjectDeployConfig(uf)
 	}
 
-	localDC, _ := deploykit.LoadDeployConfig(cmdCtx)
-	merged := deploykit.MergeDeployConfigs(projectDC, localDC)
+	merged, err := mergeLocalDocument(projectDC)
+	if err != nil {
+		return nil, false, "", err
+	}
 	if merged == nil || merged.Deploy == nil {
 		return nil, false, pre.Dir, nil
 	}
@@ -57,6 +59,17 @@ func resolveTreeViaLoader(path string, addCandy []string) (map[string]spec.Deplo
 		rootVenueSSH = node.Descent.Venue == "ssh"
 	}
 	return merged.Deploy, rootVenueSSH, pre.Dir, nil
+}
+
+// mergeLocalDocument overlays the per-host deploy document onto the project's deploys. It reads the
+// document with loadDeployConfig (the loader-backed read, which works in every placement) and
+// returns that read's error: a document that cannot be read is an error, never an absent one.
+func mergeLocalDocument(projectDC *deploykit.DeployConfig) (*deploykit.DeployConfig, error) {
+	localDC, err := loadDeployConfig()
+	if err != nil {
+		return nil, fmt.Errorf("read the per-host deploy document: %w", err)
+	}
+	return deploykit.MergeDeployConfigs(projectDC, localDC), nil
 }
 
 // fetchExternalSubstrates returns the loader-threaded ExternalDeploySubstrates DATA snapshot (the
