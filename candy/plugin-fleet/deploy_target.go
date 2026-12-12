@@ -694,11 +694,13 @@ func recordVenueLedger(exec deploykit.DeployExecutor, plans []*deploykit.Install
 
 // --- Del ---------------------------------------------------------------------------------
 
-// handleDeployDel replays the RECORDED ReverseOps for this deploy (mirrors the former
-// core-resident deploy target's Del exactly): read the ledger record, resolve the teardown executor +
-// reverse runner (a lifecycle substrate supplies the guest/venue executor via VenueExecutor so the
-// ops replay IN the guest), replay via deploykit.TeardownHostDeploy, then the substrate's
-// PostTeardown host-side cleanup.
+// handleDeployDel tears a deploy down. A deploy a `deploy add` recorded has its RECORDED ReverseOps
+// replayed (mirrors the former core-resident deploy target's Del exactly): read the ledger record,
+// resolve the teardown executor + reverse runner (a lifecycle substrate supplies the guest/venue
+// executor via VenueExecutor so the ops replay IN the guest), replay via
+// deploykit.TeardownHostDeploy, then the substrate's PostTeardown host-side cleanup. A deploy with
+// no record (an entry that was imported or authored and never added) has nothing to replay and
+// takes only the cleanup (deleteUnrecordedDeploy).
 func handleDeployDel(ctx context.Context, exec *sdk.Executor, req spec.DeployTargetDispatchRequest) (spec.DeployTargetDispatchReply, error) {
 	var reply spec.DeployTargetDispatchReply
 	var opts spec.DeployTargetDelOpts
@@ -717,26 +719,54 @@ func handleDeployDel(ctx context.Context, exec *sdk.Executor, req spec.DeployTar
 		return reply, err
 	}
 	if rec == nil {
-		return reply, nil // nothing recorded — idempotent teardown
+		return reply, deleteUnrecordedDeploy(ctx, exec, req, opts)
 	}
 	if opts.DryRun {
 		fmt.Printf("[dry-run] would tear down external deploy %s (target=%s, %d candies)\n", rec.DeployID, rec.Target, len(rec.Candy))
 		return reply, nil
 	}
+	if err := replayRecordedDeploy(ctx, exec, req, paths, rec, opts); err != nil {
+		return reply, err
+	}
+	if req.HasLifecycle {
+		if err := postTeardownDeploy(ctx, exec, req, opts); err != nil {
+			return reply, err
+		}
+	}
+	fmt.Printf("Removed external deploy %s (%s)\n", rec.DeployID, rec.Target)
+	return reply, nil
+}
 
+// deleteUnrecordedDeploy removes a deploy no ledger record exists for. There is nothing to replay,
+// so a hookless substrate has nothing to do (idempotent teardown); a lifecycle substrate still owns
+// the removal of its charly.yml entry through PostTeardown, so the entry that `deploy show` lists is
+// the entry `deploy del` removes. A dry run names the removal and runs none.
+func deleteUnrecordedDeploy(ctx context.Context, exec *sdk.Executor, req spec.DeployTargetDispatchRequest, opts spec.DeployTargetDelOpts) error {
+	if !req.HasLifecycle {
+		return nil
+	}
+	if opts.DryRun {
+		fmt.Printf("[dry-run] would remove the deploy entry %s (no teardown is recorded for it)\n", req.Name)
+		return nil
+	}
+	return postTeardownDeploy(ctx, exec, req, opts)
+}
+
+// replayRecordedDeploy replays the recorded reverse ops of rec in the deploy's venue.
+func replayRecordedDeploy(ctx context.Context, exec *sdk.Executor, req spec.DeployTargetDispatchRequest, paths *kit.LedgerPaths, rec *kit.DeployRecord, opts spec.DeployTargetDelOpts) error {
 	teardownExec, venueDesc, err := resolveRootExecutor(req)
 	if err != nil {
-		return reply, fmt.Errorf("deploy-dispatch del: resolve root executor: %w", err)
+		return fmt.Errorf("deploy-dispatch del: resolve root executor: %w", err)
 	}
 	if req.HasLifecycle {
 		ve, err := lifecycleInvoke(ctx, exec, req.Word, sdk.OpTeardownExecutor, req.Name, "", req.Node, nil, &venueDesc, req.HostEnvJSON)
 		if err != nil {
-			return reply, fmt.Errorf("deploy-dispatch del: teardown executor: %w", err)
+			return fmt.Errorf("deploy-dispatch del: teardown executor: %w", err)
 		}
 		if len(ve) > 0 {
 			var d spec.VenueDescriptor
 			if err := json.Unmarshal(ve, &d); err != nil {
-				return reply, fmt.Errorf("deploy-dispatch del: decode venue descriptor: %w", err)
+				return fmt.Errorf("deploy-dispatch del: decode venue descriptor: %w", err)
 			}
 			if e2, err := kit.VenueFromDescriptor(d); err == nil && e2 != nil {
 				teardownExec = e2
@@ -754,42 +784,42 @@ func handleDeployDel(ctx context.Context, exec *sdk.Executor, req spec.DeployTar
 		KeepServices:    opts.KeepServices,
 		Runner:          runner,
 	}
-	if err := deploykit.TeardownHostDeploy(paths, rec, "", re); err != nil {
-		return reply, err
-	}
+	return deploykit.TeardownHostDeploy(paths, rec, "", re)
+}
 
-	if req.HasLifecycle {
-		// podDeployEngine's logic, inlined (trivial: node.Engine when set, else "podman" — zero
-		// core dependency, no need for a seam).
-		engine := "podman"
-		if req.Node != nil && req.Node.Engine != "" {
-			engine = string(req.Node.Engine)
-		}
-		ptJSON, err := lifecycleInvoke(ctx, exec, req.Word, sdk.OpPostTeardown, req.Name, "", req.Node,
-			map[string]any{"keep_image": opts.KeepImage, "engine_bin": kit.EngineBinary(engine)}, nil, req.HostEnvJSON)
-		if err != nil {
-			return reply, fmt.Errorf("deploy-dispatch del: post-teardown: %w", err)
-		}
-		// Remove the post-teardown reply's deploy-entry keys from charly.yml PLUGIN-SIDE via
-		// deploykit.RemoveVmDeployEntry directly (#55 coneC-dsh β2 config-PERSIST shed — the former
-		// "config-persist" HostBuild seam is deleted; the plugin reuses its OWN deployMarshalNode +
-		// loadDeployConfig, and the lock is deploykit.MutateDeployConfig's — the SAME locked
-		// read-modify-write cycle every overlay writer shares, R3 — the deploy-state WRITE pattern
-		// this package already uses for SaveDeployState).
-		if len(ptJSON) > 0 {
-			var ptReply spec.PostTeardownReply
-			if err := json.Unmarshal(ptJSON, &ptReply); err != nil {
-				return reply, fmt.Errorf("deploy-dispatch del: decode post-teardown reply: %w", err)
-			}
-			for _, key := range ptReply.RemoveEntries {
-				if err := deploykit.RemoveVmDeployEntry(key, saveDeployConfig, loadDeployConfig, cmdCtx); err != nil {
-					fmt.Printf("warning: deploy-dispatch del: removing charly.yml entry %q: %v\n", key, err)
-				}
-			}
+// postTeardownDeploy runs the lifecycle substrate's PostTeardown and removes the deploy-entry keys
+// its reply names from charly.yml.
+func postTeardownDeploy(ctx context.Context, exec *sdk.Executor, req spec.DeployTargetDispatchRequest, opts spec.DeployTargetDelOpts) error {
+	// podDeployEngine's logic, inlined (trivial: node.Engine when set, else "podman" — zero
+	// core dependency, no need for a seam).
+	engine := "podman"
+	if req.Node != nil && req.Node.Engine != "" {
+		engine = string(req.Node.Engine)
+	}
+	ptJSON, err := lifecycleInvoke(ctx, exec, req.Word, sdk.OpPostTeardown, req.Name, "", req.Node,
+		map[string]any{"keep_image": opts.KeepImage, "engine_bin": kit.EngineBinary(engine)}, nil, req.HostEnvJSON)
+	if err != nil {
+		return fmt.Errorf("deploy-dispatch del: post-teardown: %w", err)
+	}
+	// Remove the post-teardown reply's deploy-entry keys from charly.yml PLUGIN-SIDE via
+	// deploykit.RemoveVmDeployEntry directly (#55 coneC-dsh β2 config-PERSIST shed — the former
+	// "config-persist" HostBuild seam is deleted; the plugin reuses its OWN deployMarshalNode +
+	// loadDeployConfig, and the lock is deploykit.MutateDeployConfig's — the SAME locked
+	// read-modify-write cycle every overlay writer shares, R3 — the deploy-state WRITE pattern
+	// this package already uses for SaveDeployState).
+	if len(ptJSON) == 0 {
+		return nil
+	}
+	var ptReply spec.PostTeardownReply
+	if err := json.Unmarshal(ptJSON, &ptReply); err != nil {
+		return fmt.Errorf("deploy-dispatch del: decode post-teardown reply: %w", err)
+	}
+	for _, key := range ptReply.RemoveEntries {
+		if err := deploykit.RemoveVmDeployEntry(key, saveDeployConfig, loadDeployConfig, cmdCtx); err != nil {
+			fmt.Printf("warning: deploy-dispatch del: removing charly.yml entry %q: %v\n", key, err)
 		}
 	}
-	fmt.Printf("Removed external deploy %s (%s)\n", rec.DeployID, rec.Target)
-	return reply, nil
+	return nil
 }
 
 // --- Start/Stop/Logs (the arbiter-bracket-free lifecycle dispatches) -------------------------
