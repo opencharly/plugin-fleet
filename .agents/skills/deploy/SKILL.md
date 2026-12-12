@@ -644,7 +644,7 @@ Source: `sdk/deploykit/tunnel_resolve.go` (resolution + the shared `schemeTarget
 
 ### Legacy-schema rejection
 
-The per-host config is compact node-form: top-level name-first `<name>: {<substrate-kind>: <full body>}` entries (the substrate-kind being `pod`/`vm`/`kubernetes`/`local`/`group`, its value carrying the deploy config INLINE, projected internally into the `DeployConfig.Deploy` map; the only named children are member sub-entities), with an optional top-level `provides:` directive. `LoadDeployConfig` reads it through the unified node-form loader (`LoadUnified` → `ProjectDeployConfig`). A host still on a legacy root shape — the obsolete `image:`/`images:` root key, or the legacy `deploy.yml` filename — is detected and fails loud, so a misparse can never silently drop an encrypted placement — the encrypted-volume load is `LoadEncryptedVolume` (sdk/deploykit/enc_probe.go) — and quietly void the encryption guarantee; the failure points at `charly migrate`.
+The per-host config is compact node-form: top-level name-first `<name>: {<substrate-kind>: <full body>}` entries (the substrate-kind being `pod`/`vm`/`kubernetes`/`local`/`group`, its value carrying the deploy config INLINE, projected internally into the `DeployConfig.Deploy` map; the only named children are member sub-entities), with an optional top-level `provides:` directive. `LoadDeployConfig` reads it through the unified node-form loader (`LoadUnified` → `ProjectDeployConfig`). A host still on a legacy root shape — the obsolete `image:`/`images:` root key, or the legacy `deploy.yml` filename — is detected and fails loud, so a misparse can never silently drop a `volume:` entry with `type: encrypted` — the encrypted-volume load is `LoadEncryptedVolume` (sdk/deploykit/enc_probe.go) — and quietly void the encryption guarantee; the failure points at `charly migrate`.
 
 `charly status` surfaces this as a non-fatal warning (graceful degradation falls back to image-label-driven display); the strictly-charly.yml-driven verbs (`charly deploy show`, `charly config status`, `charly start`) hard-fail. Run `charly migrate` to convert in place — it writes a rollback copy under the gitignored `<project>/.charly/backups/` tree and rewrites to the current schema. See `/charly-build:migrate` "charly migrate".
 
@@ -670,7 +670,7 @@ my-app:
         - /dev/dri/renderD128
 ```
 
-Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline — the scalars (`image:` for a pod, `from:` to inherit a same-kind template, `disposable`, `lifecycle`, `description`, `dns`, `acme_email`, `env_file`, `network`, `engine`) AND every collection (`tunnel`, `mount`, `publish`, `env` — a map, `security`, `secret`, `sidecar`, `add_candy`, `install_opts`). The only named children a deploy carries are member sub-entities (see "Sibling members" below).
+Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline. The only named children a deploy carries are member sub-entities (see "Sibling members" below).
 
 ### Reserved top-level names
 
@@ -715,8 +715,6 @@ my-host:
     env:
       OPENCHARLY_DEV: "true"
 ```
-
-Fields ignored on pod deploys: `install_opts` (local-only). Fields ignored on local deploys: `mount`, `publish`, `tunnel`, `sidecar`, `security`'s container-runtime bits.
 
 ### Resource Caps
 
