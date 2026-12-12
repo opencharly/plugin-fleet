@@ -659,7 +659,6 @@ my-app:
     env_file: "/home/user/project/.env"
     network: charly
     engine: podman
-    tunnel: cloudflare
     mount:
       data:      {type: bind, host: ~/data/myapp}
       workspace: {path: /workspace, type: bind, host: /home/user/project}
@@ -937,9 +936,7 @@ models-scratch:
     from: models             # starts as a clone of another volume
 ```
 
-`from:` fills an empty volume once: another volume node is cloned, a box name copies that box's content at the mount's guest path. Without `from:`, an empty writable bind or encrypted volume starts as the deployment's own box content at that path. A volume that holds files is never filled over, and a fill that was interrupted is repeated. `from:` cannot name a `source`.
-
-A pod refuses a volume node that writes `external:`, `pull:`, `config:` or `type: encrypted`.
+`from:` fills an empty volume once: another volume node is cloned, a box name copies that box's content at the mount's guest path. Without `from:`, an empty writable bind or encrypted volume starts as the deployment's own box content at that path. A volume that holds files is never filled over, and a fill that was interrupted is repeated.
 
 A mount point's `pull:` rows fill what is still missing, on a `bind` volume.
 
