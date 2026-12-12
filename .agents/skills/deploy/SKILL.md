@@ -645,7 +645,7 @@ Source: `sdk/deploykit/tunnel_resolve.go` (resolution + the shared `schemeTarget
 
 ### Legacy-schema rejection
 
-The per-host config is compact node-form: top-level name-first `<name>: {<substrate-kind>: <full body>}` entries (the substrate-kind being `pod`/`vm`/`kubernetes`/`local`/`group`, its value carrying the deploy config INLINE, projected internally into the `DeployConfig.Deploy` map; the only named children are member sub-entities), with an optional top-level `provides:` directive. `LoadDeployConfig` reads it through the unified node-form loader (`LoadUnified` → `ProjectDeployConfig`). A host still on a legacy root shape — the obsolete `image:`/`images:` root key, or the legacy `deploy.yml` filename — is detected and fails loud, so a misparse can never silently drop a `volume:` entry with `type: encrypted` — the encrypted-volume load is `LoadEncryptedVolume` (sdk/deploykit/enc_probe.go) — and quietly void the encryption guarantee; the failure points at `charly migrate`.
+The per-host config is compact node-form: top-level name-first `<name>: {<substrate-kind>: <full body>}` entries (the substrate-kind being `pod`/`vm`/`kubernetes`/`local`/`group`, its value carrying the deploy config INLINE, projected internally into the `DeployConfig.Deploy` map; the only named children are member sub-entities), with an optional top-level `provides:` directive. `LoadDeployConfig` reads it through the unified node-form loader (`LoadUnified` → `ProjectDeployConfig`). A host still on a legacy root shape — the obsolete `image:`/`images:` root key, or the legacy `deploy.yml` filename — is detected and fails loud, so a misparse can never silently drop an encrypted placement — the encrypted-volume load is `LoadEncryptedVolume` (sdk/deploykit/enc_probe.go) — and quietly void the encryption guarantee; the failure points at `charly migrate`.
 
 `charly status` surfaces this as a non-fatal warning (graceful degradation falls back to image-label-driven display); the strictly-charly.yml-driven verbs (`charly deploy show`, `charly config status`, `charly start`) hard-fail. Run `charly migrate` to convert in place — it writes a rollback copy under the gitignored `<project>/.charly/backups/` tree and rewrites to the current schema. See `/charly-build:migrate` "charly migrate".
 
@@ -659,17 +659,12 @@ my-app:
     env_file: "/home/user/project/.env"
     network: charly
     engine: podman
-    tunnel:
-      provider: cloudflare
-      port: 2283
+    tunnel: cloudflare
     mount:
       data:      {type: bind, host: ~/data/myapp}
-      workspace: {type: bind, host: /home/user/project}
-        path: /workspace
-      - name: secrets
-        type: encrypted
-    port:
-      - "2283:2283"
+      workspace: {path: /workspace, type: bind, host: /home/user/project}
+      secrets:   {type: encrypted}
+    publish: {web: {port: 2283}}
     env:
       LOG_LEVEL: debug
     security:
@@ -677,7 +672,7 @@ my-app:
         - /dev/dri/renderD128
 ```
 
-Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline — the scalars (`image:` for a pod, `from:` to inherit a same-kind template, `disposable`, `lifecycle`, `description`, `dns`, `acme_email`, `env_file`, `network`, `engine`) AND every collection (`tunnel`, `volume`, `port`, `env` — a map, `security`, `secret`, `sidecar`, `add_candy`, `install_opts`). The only named children a deploy carries are member sub-entities (see "Sibling members" below).
+Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline — the scalars (`image:` for a pod, `from:` to inherit a same-kind template, `disposable`, `lifecycle`, `description`, `dns`, `acme_email`, `env_file`, `network`, `engine`) AND every collection (`tunnel`, `mount`, `port`, `env` — a map, `security`, `secret`, `sidecar`, `add_candy`, `install_opts`). The only named children a deploy carries are member sub-entities (see "Sibling members" below).
 
 ### Reserved top-level names
 
@@ -884,13 +879,12 @@ selkies-desktop/personal:
 A **candy** declares mount points; a **deployment** says which volume each one gets. A mount point names a guest `path` (absolute or `~/…`), the `lease` a writer takes (`exclusive`, the default, or `shared` for content that concurrent writers keep intact, such as models and caches), and optionally `writable:` and `pull:`:
 
 ```yaml
-ollama:
-  candy:
-    mount:
-      models: {path: ~/.ollama, lease: shared}
-    default:
-      mount:
-        models: {name: ollama-models}   # every deployment shares this one volume
+# in the candy's body
+mount:
+  models: {path: ~/.ollama, lease: shared}
+default:
+  mount:
+    models: {name: ollama-models}   # every deployment shares this one volume
 ```
 
 Every declared mount point is mounted. Unless a deployment says otherwise its volume is the deployment's own, a directory under `$CHARLY_DATA_HOME/volume/`.
