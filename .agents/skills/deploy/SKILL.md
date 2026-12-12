@@ -48,7 +48,7 @@ Kubernetes-specific choices (storage class, ingress class, cert issuer, secret b
 | Layer overlay | `charly deploy add <name> <ref> --add-candy <ref>` | Extra layer(s) applied on top; repeatable |
 | Configure deployment | `charly config <image>` | Generate .container file + save charly.yml |
 | Configure instance | `charly config <image> -i <instance>` | Generate instance-specific quadlet + deploy entry |
-| Configure volume backing | `charly config <image> --bind name` | Place a declared volume: set its backing (`type`, `host`); the path and sharing come from the layer |
+| Configure volume backing | `charly config <image> --bind name` | Place a mount: set its backing (`type`, `host`); the mount point's path comes from the candy |
 | Provision data | `charly config <image> --seed` | Auto-provision data candies into bind mounts (default) |
 | Deploy status | `charly deploy status` | Audit charly.yml vs quadlet sync |
 | Show overrides | `charly deploy show [image]` | Display charly.yml contents |
@@ -231,20 +231,15 @@ versa:                             # base instance — name == image (just conve
 versa/ecovoyage:                   # `<base>/<instance>` deploy name
   pod:
     image: versa                   # SAME image; explicit (no inference)
-    volume:
-      - name: workspace
-        type: bind
-        host: /home/user/projects/ecovoyage
-    port:
-      - "32718:2718"               # explicit pinned ports; other ports auto-allocate
+    mount:
+      workspace: {type: bind, host: /home/user/projects/ecovoyage}
+    publish: {web: {port: 32718}}  # pins one endpoint; the others derive a port
 
 versa/another-tenant:              # second instance of versa
   pod:
     image: versa
-    volume:
-      - name: workspace
-        type: bind
-        host: /srv/another-tenant/workspace
+    mount:
+      workspace: {type: bind, host: /srv/another-tenant/workspace}
 ```
 
 Container names: `charly-versa`, `charly-versa-ecovoyage`,
@@ -253,18 +248,11 @@ Container names: `charly-versa`, `charly-versa-ecovoyage`,
 `-i <inst>` flag and the `/` suffix are interchangeable for
 addressing instance deploys).
 
-**Volume scope in a multi-instance deploy.** A volume's container `path` and its `sharing` are
-fixed by the LAYER (`sharing: exclusive` default; `sharing: shared` is one box-wide store). The
-deploy entry only PLACES a volume the layer declares: its backing `type` (`volume` | `bind` |
-`encrypted`) and, for a bind, the `host` where the bytes live on this machine. It never restates
-the path or the sharing, and it cannot add a volume the layer did not declare.
-
-With `<base>/<instance>`, each instance gets its OWN `exclusive` volumes
-(`charly-<deploy>-<name>`), while a `shared` volume is ONE store per image box mounted by every
-instance of that box (`charly-shared-<image-box>-<name>`). A database data directory is always
-`exclusive`; a cache or model store is what `shared` is for. See `/charly-image:layer` for the
-layer side and `/charly-pod-verbs:volume` for `volume list` (which marks `(shared)` rows) and
-`volume reset --shared` (which refuses while a sibling deployment is configured).
+**Volumes in a multi-instance deploy.** Each instance gets its own volume at every declared
+mount point. Instances share one only where the candy's `default:` or their own `mount:` names the
+same `volume` node, and an `exclusive` mount point then admits one writer. A database directory
+keeps `lease: exclusive`; a model store or cache is what `shared` is for. See *Volume Backing*
+below, and `/charly-pod-verbs:volume` for `volume list` and `volume reset`.
 
 ### Pattern B — Arbitrary deploy name with image (and optional version pin)
 
@@ -670,21 +658,11 @@ my-app:
     env_file: "/home/user/project/.env"
     network: charly
     engine: podman
-    tunnel:
-      provider: cloudflare
-      port: 2283
-    volume:
-      - name: data
-        type: bind
-        host: "~/data/myapp"
-      - name: workspace
-        type: bind
-        host: /home/user/project
-        path: /workspace
-      - name: secrets
-        type: encrypted
-    port:
-      - "2283:2283"
+    mount:
+      data:      {type: bind, host: ~/data/myapp}
+      workspace: {path: /workspace, type: bind, host: /home/user/project}
+      secrets:   {type: encrypted}
+    publish: {web: {port: 2283}}
     env:
       LOG_LEVEL: debug
     security:
@@ -692,7 +670,7 @@ my-app:
         - /dev/dri/renderD128
 ```
 
-Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline — the scalars (`image:` for a pod, `from:` to inherit a same-kind template, `disposable`, `lifecycle`, `description`, `dns`, `acme_email`, `env_file`, `network`, `engine`) AND every collection (`tunnel`, `volume`, `port`, `env` — a map, `security`, `secret`, `sidecar`, `add_candy`, `install_opts`). The only named children a deploy carries are member sub-entities (see "Sibling members" below).
+Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline. The only named children a deploy carries are member sub-entities (see "Sibling members" below).
 
 ### Reserved top-level names
 
@@ -737,8 +715,6 @@ my-host:
     env:
       OPENCHARLY_DEV: "true"
 ```
-
-Fields ignored on pod deploys: `install_opts` (local-only). Fields ignored on local deploys: `volume`, `port`, `tunnel`, `sidecar`, `security`'s container-runtime bits.
 
 ### Resource Caps
 
@@ -830,9 +806,9 @@ If no source is specified, the credential resolution chain is used: env var > ke
 Volume binding is configured at deploy time via `--bind` flags. The binding is persisted in charly.yml:
 
 ```bash
-charly config my-app --bind workspace=~/project    # Saves volume config to charly.yml
+charly config my-app --bind workspace=~/project    # Records mount: in the local document
 charly remove my-app --keep-deploy                 # Quadlet removed, config preserved
-charly config my-app                               # Picks up volumes from charly.yml
+charly config my-app                               # Picks up the recorded mounts
 ```
 
 ### Deploy status audit
@@ -875,17 +851,17 @@ Each instance's ports are derived from its own identity (D-PUB-3), so the two ne
 selkies-desktop:
   pod:
     image: selkies-desktop
-    port: ["3000:3000"]
+    publish: {web: {port: 3000}}
 selkies-desktop/work:
   pod:
     image: selkies-desktop
-    port: ["3001:3000"]
+    publish: {web: {port: 3001}}
     env:
       TS_HOSTNAME: work
 selkies-desktop/personal:
   pod:
     image: selkies-desktop
-    port: ["3002:3000"]
+    publish: {web: {port: 3002}}
 ```
 
 **Instance lifecycle:** All commands accept `-i`: `charly start/stop/status/logs/remove <image> -i <instance>`, `charly deploy show/reset <image> -i <instance>`. Removing an instance only cleans its charly.yml entry — the base and other instances are unaffected. Provides cleanup waits until the last entry for a base image is removed.
@@ -896,81 +872,76 @@ selkies-desktop/personal:
 
 ## Volume Backing
 
-Layers declare what persistent storage they need via `volume:` in `charly.yml`. By default, all volumes are Docker/Podman named volumes. At `charly config` time, any volume's backing can be changed to a host bind mount or encrypted gocryptfs mount.
+A **candy** declares mount points; a **deployment** says which volume each one gets. A mount point names a guest `path` (absolute or `~/…`), the `lease` a writer takes (`exclusive`, the default, or `shared` for content that concurrent writers keep intact, such as models and caches), and optionally `writable:` and `pull:`:
 
-### Per-Volume Configuration via `charly config`
-
-```bash
-# Default: all volumes as named volumes (no flags needed)
-charly config immich
-
-# Configure specific volumes as bind mounts
-charly config immich --bind import --bind external
-
-# Bind mount with explicit host path
-charly config immich --bind library=/mnt/nas/photos
-
-# Configure volume as encrypted (gocryptfs)
-charly config immich --encrypt library
-
-# Canonical syntax: --volume name:type[:path]
-charly config immich -v library:bind:/mnt/nas -v import:bind -v cache:encrypted
-
-# Fully automated via env vars (no prompts)
-CHARLY_VOLUMES_IMMICH="library:bind:/mnt/nas,import:bind" charly config immich --password auto
+```yaml
+# in the candy's body
+mount:
+  models: {path: ~/.ollama, lease: shared}
+default:
+  mount:
+    models: {name: ollama-models}   # every deployment shares this one volume
 ```
 
-### charly.yml Volume Config
+Every declared mount point is mounted. Unless a deployment says otherwise its volume is the deployment's own, a directory under `$CHARLY_DATA_HOME/volume/`.
 
-Volume backing choices are persisted in charly.yml as the deploy's inline `volume:` list:
+### A deployment's `mount:`
+
+`mount:` maps a declared mount point, or any name with its own `path`, to a volume:
 
 ```yaml
 immich:
   pod:
     image: immich
-    volume:
-      - name: library
-        type: bind
-        host: "/mnt/nas/photos"   # explicit host path
-      - name: import
-        type: bind                 # no host → auto path: <volumes_path>/<image>/import
-      - name: cache
-        type: encrypted            # gocryptfs managed
+    mount:
+      library: {type: bind, host: /mnt/nas/photos}   # a host directory
+      cache:   {type: encrypted}                     # gocryptfs, see /charly-automation:enc
+      scratch: {path: /scratch, type: volume}        # an engine volume at a path of its own
+      models:  {name: ollama-models}                 # a volume node, shared by name
 ```
 
-**Fields:**
-- `name`: matches a layer-declared volume name
-- `type`: `volume` (default, named volume), `bind` (host directory), `encrypted` (gocryptfs)
-- `host`: explicit host path — for `bind` type (optional, omit for auto path); for `encrypted` type, the direct volume directory containing `cipher/` and `plain/` (optional, omit to use global `encrypted_storage_path` with `charly-<image>-<name>` prefix)
-- `path`: container path (only for deploy-only volumes not declared in any layer)
-- `data_seeded`: `bool` — tracks whether data from image data candies was provisioned (set by `charly config`)
-- `data_source`: `string` — image:tag that provided the data (updated by `charly config` and `charly update`)
+- `type`: `bind` (default), `volume` (engine volume `charly-<name>`) or `encrypted`.
+- `host`: the directory of a `bind` mount.
+- `name`: a `volume` node; such a mount carries no `type` or `host`, because the node holds them.
+- `writable: false`: a read-only mount.
 
-**Auto path:** When `type: bind` and no `host` is specified, the host path is computed at runtime: `<volumes_path>/<image>/<name>`. Default volumes_path: `~/.local/share/charly/volumes/`. Configurable: `charly settings set volumes_path /mnt/nas/charly` (env: `CHARLY_VOLUMES_PATH`).
+The command line places the same entries, over the authored map, and `charly config` records them in the local document:
 
-**Unconfigured volumes** remain named volumes — no charly.yml entry needed.
+```bash
+charly config immich --bind library=/mnt/nas/photos
+charly config immich --bind library            # a bind mount; with no authored host, the default directory
+charly config immich --encrypt cache
+charly config immich -v library:bind:/mnt/nas/photos -v scratch:volume
+CHARLY_VOLUMES_IMMICH="library:bind:/mnt/nas/photos,cache:encrypted" charly config immich
+```
 
-### Resolution Flow
+The environment variable is read only when no placement flag is given.
 
-`ResolveVolumeBacking()` in `sdk/deploykit/deploy_volume.go` splits image volumes into named volumes and bind-backed mounts:
+### Volume nodes, `from:` and `pull:`
 
-1. Load all volumes from image labels (`ai.opencharly.volume`)
-2. Load charly.yml volume overrides for this image
-3. For each declared volume:
-   - If charly.yml says `type=bind` → host bind mount (explicit path or auto path)
-   - If charly.yml says `type=encrypted` → gocryptfs FUSE mount
-   - Otherwise → named volume (Docker/Podman-managed)
-4. Deploy-only volumes (with `path:` set, not in any layer) are also supported
+A top-level `volume` node is a volume of its own, mounted by `name`:
 
-### Integration
+```yaml
+models:
+  volume:
+    description: the shared model store
+    host: /mnt/models        # optional; type defaults to bind
 
-- **Data provisioning**: `charly config` automatically provisions data from data candies into bind-backed volumes (via `--seed`, default true). `charly update` merges new data non-destructively. See `/charly-core:charly-config` and `/charly-core:charly-update`
-- **`charly shell`/`charly start`**: resolves volume backing, verifies bind dirs exist and encrypted volumes are mounted, generates `-v` flags
-- **`charly config` (quadlet)**: bind-backed volumes become `Volume=` lines with host paths. `--userns=keep-id` added when bind-backed volumes exist
-- **`charly remove --purge`**: removes named volumes (also encrypted volumes + the `<name>-overlay` images — see `/charly-core:remove`)
-- **`charly box inspect --format bind_mounts`**: outputs deploy-configured volume backing
+models-scratch:
+  volume:
+    description: a private copy to experiment on
+    from: models             # starts as a clone of another volume
+```
 
-Source: `charly/deploy.go` (`DeployVolumeConfig`, `ResolveVolumeBacking`), `candy/plugin-deploy-pod/resolve.go` (`deploykit.ResolvedBindMount` — the former `charly/enc.go` is DELETED, K-wave 2).
+`from:` fills an empty volume once: another volume node is cloned, a box name copies that box's content at the mount's guest path. Without `from:`, an empty writable bind or encrypted volume starts as the deployment's own box content at that path. A volume that holds files is never filled over, and a fill that was interrupted is repeated.
+
+A mount point's `pull:` rows fill what is still missing, on a `bind` volume.
+
+### Leases
+
+A writable mount takes its volume's lease before the container starts. A second `exclusive` writer is refused, naming both deployments. A volume node's `lease:` may tighten a mount point's lease, never loosen it.
+
+To list or reset a deployment's engine volumes see `/charly-pod-verbs:volume`; to remove a deployment see `/charly-core:remove`.
 
 ## VNC Password for Deployments
 
