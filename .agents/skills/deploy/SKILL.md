@@ -233,8 +233,7 @@ versa/ecovoyage:                   # `<base>/<instance>` deploy name
     image: versa                   # SAME image; explicit (no inference)
     mount:
       workspace: {type: bind, host: /home/user/projects/ecovoyage}
-    port:
-      - "32718:2718"               # explicit pinned ports; other ports auto-allocate
+    publish: {web: {port: 32718}}  # pins one endpoint; the others derive a port
 
 versa/another-tenant:              # second instance of versa
   pod:
@@ -671,7 +670,7 @@ my-app:
         - /dev/dri/renderD128
 ```
 
-Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline — the scalars (`image:` for a pod, `from:` to inherit a same-kind template, `disposable`, `lifecycle`, `description`, `dns`, `acme_email`, `env_file`, `network`, `engine`) AND every collection (`tunnel`, `mount`, `port`, `env` — a map, `security`, `secret`, `sidecar`, `add_candy`, `install_opts`). The only named children a deploy carries are member sub-entities (see "Sibling members" below).
+Per-deploy fields: the substrate node (`pod`/`vm`/`kubernetes`/`local`/`group`) holds the COMPLETE deploy body inline — the scalars (`image:` for a pod, `from:` to inherit a same-kind template, `disposable`, `lifecycle`, `description`, `dns`, `acme_email`, `env_file`, `network`, `engine`) AND every collection (`tunnel`, `mount`, `publish`, `env` — a map, `security`, `secret`, `sidecar`, `add_candy`, `install_opts`). The only named children a deploy carries are member sub-entities (see "Sibling members" below).
 
 ### Reserved top-level names
 
@@ -717,7 +716,7 @@ my-host:
       OPENCHARLY_DEV: "true"
 ```
 
-Fields ignored on pod deploys: `install_opts` (local-only). Fields ignored on local deploys: `mount`, `port`, `tunnel`, `sidecar`, `security`'s container-runtime bits.
+Fields ignored on pod deploys: `install_opts` (local-only). Fields ignored on local deploys: `mount`, `publish`, `tunnel`, `sidecar`, `security`'s container-runtime bits.
 
 ### Resource Caps
 
@@ -854,17 +853,17 @@ Each instance's ports are derived from its own identity (D-PUB-3), so the two ne
 selkies-desktop:
   pod:
     image: selkies-desktop
-    port: ["3000:3000"]
+    publish: {web: {port: 3000}}
 selkies-desktop/work:
   pod:
     image: selkies-desktop
-    port: ["3001:3000"]
+    publish: {web: {port: 3001}}
     env:
       TS_HOSTNAME: work
 selkies-desktop/personal:
   pod:
     image: selkies-desktop
-    port: ["3002:3000"]
+    publish: {web: {port: 3002}}
 ```
 
 **Instance lifecycle:** All commands accept `-i`: `charly start/stop/status/logs/remove <image> -i <instance>`, `charly deploy show/reset <image> -i <instance>`. Removing an instance only cleans its charly.yml entry — the base and other instances are unaffected. Provides cleanup waits until the last entry for a base image is removed.
@@ -912,7 +911,7 @@ The command line places the same entries, over the authored map, and `charly con
 
 ```bash
 charly config immich --bind library=/mnt/nas/photos
-charly config immich --bind library            # a bind mount at the default directory
+charly config immich --bind library            # a bind mount; with no authored host, the default directory
 charly config immich --encrypt cache
 charly config immich -v library:bind:/mnt/nas/photos -v scratch:volume
 CHARLY_VOLUMES_IMMICH="library:bind:/mnt/nas/photos,cache:encrypted" charly config immich
