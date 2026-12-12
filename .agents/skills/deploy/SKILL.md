@@ -939,7 +939,7 @@ A mount point's `pull:` rows fill what is still missing, on a `bind` volume.
 
 ### Leases
 
-A writable mount takes its volume's lease before the container starts. A second `exclusive` writer is refused, naming both deployments. A volume node's `lease:` may tighten a mount point's lease, never loosen it.
+A writable mount takes its volume's lease before the container starts. In quadlet and direct mode an `exclusive` lease is held for as long as the container runs: `charly config` and `charly start` of a second writer are refused while it does, naming both deployments. A volume node's `lease:` may tighten a mount point's lease, never loosen it.
 
 To list or reset a deployment's engine volumes see `/charly-pod-verbs:volume`; to remove a deployment see `/charly-core:remove`.
 
