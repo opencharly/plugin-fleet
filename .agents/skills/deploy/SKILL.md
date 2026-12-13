@@ -554,7 +554,7 @@ Routes traffic through Cloudflare's network. Requires the deploy's `dns:` hostna
 ```yaml
 tunnel:
   provider: cloudflare
-  port: 3001
+  public: [3001]        # the guest port of a published endpoint
   tunnel: my-tunnel    # optional, defaults to charly-<image>
 dns: "app.example.com"
 ```
@@ -966,8 +966,9 @@ Some services (OpenClaw) bind only to loopback for security. The `port_relay` fi
 # candy/openclaw/charly.yml — port_relay is a CANDY field, inline in the candy body
 openclaw:
   candy:
-    port:
-      - 18789
+    provide:
+      endpoint:
+        port-18789: {port: 18789}
     port_relay:
       - 18789
 ```
