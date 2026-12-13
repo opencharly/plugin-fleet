@@ -321,6 +321,12 @@ The realized ports are the deployment's `publication` state, never written back 
 document; `charly status` shows `endpoint → address:port`, and check probes resolve them
 via `${HOST_PORT:N}`.
 
+A deployment's `publish:` comes from three layers, each replacing the one before it per endpoint:
+the project's deployment, the local record, and `--publish`. `charly config` and direct-mode
+`start` realize the result. A check run seeds its own deploy config with the project's
+deployments, so it does not show that a hand deploy realizes a deployment field: a bed that proves
+one also runs `charly config` against an empty deploy config and reads the unit it writes.
+
 ### Peer-to-peer between MEMBERS — how one member reaches another
 
 Two mechanisms exist and they fail in different ways. Choose deliberately.
