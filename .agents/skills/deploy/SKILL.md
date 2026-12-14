@@ -964,24 +964,15 @@ charly check live sway-browser-vnc --filter vnc
 
 See `/charly-check:vnc` for full VNC authentication documentation.
 
-## Port Relay Pattern
+## Relaying a loopback-only service
 
-Some services (OpenClaw) bind only to loopback for security. The `port_relay` field in `charly.yml` creates a socat relay from the container's network interface to loopback, making the service accessible externally without weakening its security model.
+Some services (OpenClaw) bind only to loopback for security. The candy requires
+`opencharly/layer-socat` and declares a service whose `exec` is
+`/usr/local/bin/relay-wrapper <port>`, one service per port, which makes the service reachable
+without weakening its security model. The `openclaw-relay` service of the `openclaw` candy is a
+shipped example; see `/charly-infrastructure:socat`.
 
-```yaml
-# candy/openclaw/charly.yml — port_relay is a CANDY field, inline in the candy body
-openclaw:
-  candy:
-    provide:
-      endpoint:
-        port-18789: {port: 18789}
-    port_relay:
-      - 18789
-```
-
-Requires the `socat` layer as a dependency. The relay runs as a `relay-<port>` service in the configured init system. See `/charly-openclaw:openclaw` for an example.
-
-**Chrome CDP exception:** Chrome DevTools does not use `port_relay`: Chrome 146+ rejects connections with non-localhost Host headers, so a simple socat relay is insufficient. Instead, Chrome uses a `cdp-proxy` Python supervisord service that listens on `0.0.0.0:9222`, forwards to Chrome on `127.0.0.1:9223` with Host header rewriting, and rewrites response URLs (e.g., `webSocketDebuggerUrl`) with Content-Length correction. See `/charly-selkies:chrome` and `/charly-check:cdp` for details.
+**Chrome CDP exception:** Chrome DevTools is not relayed with `socat`: Chrome 146+ rejects connections with non-localhost Host headers, so a simple socat relay is insufficient. Instead, Chrome uses a `cdp-proxy` Python supervisord service that listens on `0.0.0.0:9222`, forwards to Chrome on `127.0.0.1:9223` with Host header rewriting, and rewrites response URLs (e.g., `webSocketDebuggerUrl`) with Content-Length correction. See `/charly-selkies:chrome` and `/charly-check:cdp` for details.
 
 ## Provides Configuration
 
