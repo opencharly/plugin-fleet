@@ -941,7 +941,7 @@ models-scratch:
 
 `from:` fills an empty volume once: another volume node is cloned, a box name copies that box's content at the mount's guest path. Without `from:`, an empty writable bind or encrypted volume starts as the deployment's own box content at that path. A volume that holds files is never filled over, and a fill that was interrupted is repeated.
 
-A mount point's `pull:` rows fill what is still missing, on a `bind` volume.
+A mount point's `pull:` rows fill what is still missing, after the `from:` fill, on a volume of any backing. `charly config` runs them. A mount point with a `command` row is the exception: all its rows run in the deployment, in order, once its services are up, and only in a deployment that writes the volume. The quadlet unit runs them after each start; `run_mode: direct` runs them when `config` has launched the container and at each `charly start` that launches it. `run_mode: systemd-unit` refuses such a mount.
 
 ### Leases
 
