@@ -6,9 +6,9 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// TestVenueVmEntity pins which kind:vm entity a node's plans compile against: its own for a
-// machine venue, and the `vm:` venue it is applied into for a child node — the guest's distro,
-// never the operator host's.
+// TestVenueVmEntity pins which kind:vm entity a node's plans compile against: a `local:` node
+// under a `vm:` takes that guest's distro, because it applies its candies to the venue; every
+// other node compiles against its own reference.
 func TestVenueVmEntity(t *testing.T) {
 	vmNode := spec.DeployNode{Target: "vm", From: "runner-vm"}
 	child := spec.DeployNode{Target: "local", From: "runner-profile"}
@@ -25,7 +25,7 @@ func TestVenueVmEntity(t *testing.T) {
 	}{
 		{"a vm node compiles against its own entity", "bed", &vmNode, nil, nil, "runner-vm"},
 		{"a local child compiles against its parent's guest", "bed.member", &child, []string{"bed"}, []spec.DeployNode{vmNode}, "runner-vm"},
-		{"a pod child compiles against its parent's guest", "bed.sidecar", &podChild, []string{"bed"}, []spec.DeployNode{vmNode}, "runner-vm"},
+		{"a pod child compiles against its own image", "bed.sidecar", &podChild, []string{"bed"}, []spec.DeployNode{vmNode}, "sidecar"},
 		{"a local node with no vm ancestor keeps its own reference", "standalone", &standalone, nil, nil, "standalone-profile"},
 	}
 	for _, tc := range cases {

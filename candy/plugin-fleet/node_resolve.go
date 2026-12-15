@@ -182,16 +182,15 @@ func lookupLocalTemplate(name string) (*spec.ResolvedLocal, error) {
 	return reply.Resolved, nil
 }
 
-// venueVmEntity returns the kind:vm entity a node's plans compile against: a `vm:` node's own,
-// and any other node's nearest `vm:` ancestor — the guest it is applied into. A node whose chain
-// holds no `vm:` ancestor keeps its own reference, so a `local:` node under a `pod:` compiles
-// exactly as it did.
+// venueVmEntity returns the kind:vm entity a `local:` node's plans compile against. A `local:`
+// node applies its candies to the venue it runs in, so under a `vm:` node it takes that guest's
+// distro; every other kind carries its own source or image, so it compiles against its own
+// reference. A `local:` node with no `vm:` ancestor compiles against its own reference too.
 func venueVmEntity(path string, node *spec.DeployNode, ancestorPaths []string, ancestorNodes []spec.DeployNode) string {
-	if deploykit.ClassifyNodeTarget(node, path) == "vm" {
-		return resolveVmEntity(path, node)
-	}
-	if venue := nearestVmEntity(ancestorPaths, ancestorNodes); venue != "" {
-		return venue
+	if deploykit.ClassifyNodeTarget(node, path) == "local" {
+		if venue := nearestVmEntity(ancestorPaths, ancestorNodes); venue != "" {
+			return venue
+		}
 	}
 	return resolveVmEntity(path, node)
 }
