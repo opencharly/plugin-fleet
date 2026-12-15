@@ -173,6 +173,15 @@ When `charly deploy add vm:<name> <ref>` runs with `--add-candy`, the extra laye
 
 This is the same merge semantics as a `local:` deploy — just with SSH-wrapped execution. See `/charly-internals:install-plan` for the compiler and `/charly-internals:vm-deploy-target` for the execution model.
 
+### A child node compiles against the venue it is applied into
+
+A `local:` (or `pod:`) node nested inside a `vm:` node runs in THAT guest, so its plans compile
+against the guest's distro — the `vm:` entity's — and never the operator host's. Without it a child's
+`distro:` sections match nothing and none of its candy's distro packages install, with no warning.
+`resolveVmEntity` answers the node's own entity; `venueVmEntity` in `candy/plugin-fleet/node_resolve.go`
+answers the venue's, and the walk compiles with that. A node whose chain holds no `vm:` ancestor keeps
+its own reference, so a `local:` under a `pod:` or a top-level `local:` compiles as before.
+
 ### VM-relevant `install_opts:` fields
 
 `install_opts:` in the charly.yml entry mirrors the CLI flags on `charly deploy add`. For VM targets, the relevant ones are:
