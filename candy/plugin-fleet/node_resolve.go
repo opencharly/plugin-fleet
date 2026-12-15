@@ -182,6 +182,33 @@ func lookupLocalTemplate(name string) (*spec.ResolvedLocal, error) {
 	return reply.Resolved, nil
 }
 
+// venueVmEntity returns the kind:vm entity a `local:` node's plans compile against. A `local:`
+// node applies its candies to the venue it runs in, so under a `vm:` node it takes that guest's
+// distro; every other kind carries its own source or image, so it compiles against its own
+// reference. A `local:` node with no `vm:` ancestor compiles against its own reference too.
+func venueVmEntity(path string, node *spec.DeployNode, ancestorPaths []string, ancestorNodes []spec.DeployNode) string {
+	if deploykit.ClassifyNodeTarget(node, path) == "local" {
+		if venue := nearestVmEntity(ancestorPaths, ancestorNodes); venue != "" {
+			return venue
+		}
+	}
+	return resolveVmEntity(path, node)
+}
+
+// nearestVmEntity returns the kind:vm entity whose guest the nearest `vm:` ancestor deploys
+// into — the venue a child node is applied to — or "" when no ancestor is a machine venue.
+// ancestorPaths and ancestorNodes are the chain the walk builds, aligned index for index.
+func nearestVmEntity(ancestorPaths []string, ancestorNodes []spec.DeployNode) string {
+	for i := len(ancestorNodes) - 1; i >= 0; i-- {
+		anc := ancestorNodes[i]
+		if deploykit.ClassifyNodeTarget(&anc, ancestorPaths[i]) != "vm" {
+			continue
+		}
+		return resolveVmEntity(ancestorPaths[i], &anc)
+	}
+	return ""
+}
+
 // resolveVmEntity returns the kind:vm entity name this node targets, so the
 // candy compiler builds plans against the GUEST's distro/format rather than
 // the operator host's. node.From (a tree-backed vm: node's cross-ref) wins;

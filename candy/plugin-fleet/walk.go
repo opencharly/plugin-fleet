@@ -162,7 +162,7 @@ func (c *DeployAddCmd) walk(path string, node *spec.DeployNode, ancestorPaths []
 // loadConfigForDeploy, ResolveTarget + Add. This is the K4-C shape-2 double-bounce elimination.
 func (c *DeployAddCmd) dispatchOne(path string, node *spec.DeployNode, ancestorPaths []string, ancestorNodes []spec.DeployNode) error {
 	target := deploykit.ClassifyNodeTarget(node, path)
-	vmEntity := resolveVmEntity(path, node)
+	vmEntity := venueVmEntity(path, node, ancestorPaths, ancestorNodes)
 
 	// The per-deploy selector flags (flag > deploy entity) are applied to the
 	// node the substrate receives; validation runs even on --dry-run, and the
