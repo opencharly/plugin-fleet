@@ -7,8 +7,8 @@ import (
 )
 
 // TestVenueVmEntity pins which kind:vm entity a node's plans compile against: its own for a
-// machine venue, and the venue it is applied into for a child node — the guest's distro, never
-// the operator host's (opencharly/plugin-fleet#101).
+// machine venue, and the `vm:` venue it is applied into for a child node — the guest's distro,
+// never the operator host's.
 func TestVenueVmEntity(t *testing.T) {
 	vmNode := spec.DeployNode{Target: "vm", From: "runner-vm"}
 	child := spec.DeployNode{Target: "local", From: "runner-profile"}
